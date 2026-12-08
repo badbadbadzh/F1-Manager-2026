@@ -1,0 +1,5 @@
+const teams=[
+['Mercedes','#37d8c1','George Russell','Kimi Antonelli'],['Red Bull Racing','#5281ed','Max Verstappen','Isack Hadjar'],['Ferrari','#f54848','Charles Leclerc','Lewis Hamilton'],['McLaren','#ff9319','Lando Norris','Oscar Piastri'],['Racing Bulls','#9aaeff','Liam Lawson','Arvid Lindblad'],['Haas','#ececec','Oliver Bearman','Rafael Câmara'],['Audi','#fb634e','Nico Hülkenberg','Gabriel Bortoleto'],['Alpine','#f29fca','Pierre Gasly','Franco Colapinto'],['Williams','#42b3ec','Carlos Sainz','Alexander Albon'],['Aston Martin','#21a98c','Fernando Alonso','Lance Stroll'],['Cadillac','#baa997','Sergio Pérez','Valtteri Bottas']];
+const drivers=teams.flatMap(([team,color,...names])=>names.map(name=>({name,team,color,code:name.split(' ').pop().normalize('NFD').replace(/[\u0300-\u036f]/g,'').slice(0,3).toUpperCase()})));
+const sessions=['Practice 1','Practice 2','Practice 3','Q1','Q2','Q3','Grand Prix'], compounds=['Soft','Medium','Hard','Intermediate','Wet'],colors=['#ff5960','#f9d658','#dddfe4','#49be79','#448bee'];
+const nums=[63,12,3,6,16,44,1,81,30,41,87,51,27,5,10,43,55,23,14,18,11,77];
