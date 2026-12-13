@@ -220,8 +220,22 @@ function fallback(){let firstBurst=null,lastWinner=0;let alt=document.createElem
   ctx.strokeStyle=['#ffd687','#8fe4df','#ffabd1','#bdd2ff'][i%4];ctx.globalAlpha=1-age/2.2;
   ctx.beginPath();for(let k=0;k<34;k++){const a=k*tau/34+i*.76,dx=r*Math.cos(a),dy=r*Math.sin(a);ctx.moveTo(cx+dx*.88,cy+dy*.88+age*age*5);ctx.lineTo(cx+dx,cy+dy+age*age*5)}ctx.stroke()
  }ctx.restore()}}
-const managerBadges=teams.map(([name])=>{let url=logos[teamKey(name)],raw=atob(url.split(",")[1]);return URL.createObjectURL(new Blob([Uint8Array.from(raw,s=>s.charCodeAt(0))],{type:url.slice(5,url.indexOf(";"))}))});installTV();installManager();installWeekend();try{worldUpdate=makeWorld()}catch(error){console.error(error);worldUpdate=fallback()}
+const managerBadges=teams.map(([name])=>{let url=logos[teamKey(name)],raw=atob(url.split(",")[1]);return URL.createObjectURL(new Blob([Uint8Array.from(raw,s=>s.charCodeAt(0))],{type:url.slice(5,url.indexOf(";"))}))});
 function loop(now){let dt=Math.min(.15,(now-lastFrame)/1000);lastFrame=now;if(s.status==='running'&&!fast){simulateDisplay(dt);if(s.status==='finished')render()}if(s.status!=='running'||fast){frameBlend=1;prevPose=[];simBank=0}if(!fast&&!$('chooser').open&&!$('sources').open&&!stage.classList.contains('preSession')){let tactical=!replay&&camMode==='Timing map'&&!(isRace()&&s.winTime&&!s.finishShowSeen),eye=!replay&&(camMode==='Cockpit'||camMode==='Helmet')&&!$('camera').disabled;stage.classList.toggle('driverEye',eye);if(tactical)flight.suspend();if($('camera').disabled&&s.winTime)tactical=false;fullMap.style.display=tactical?'block':'none';mini.hidden=tactical||!showMap;if(tactical){if(now-uiAt>75)tacticalMap()}else if(replay)renderClip(dt);else{worldUpdate(dt)}}if(now-uiAt>190){minimap();if(!fast&&s.status==='running')updatePanel();uiAt=now}if(now-saveAt>4500&&s.status==='running'){persist();saveAt=now}updateSound();requestAnimationFrame(loop)}
-render();window.addEventListener('pagehide',persist);requestAnimationFrame(loop);
+pitBoot.start(async()=>{
+ installTV();installManager();installWeekend();
+ try{worldUpdate=makeWorld()}catch(error){console.error(error);worldUpdate=fallback()}
+ render();
+ window.addEventListener('pagehide',persist);
+ if(fresh()){
+  // Wait for the actual backdrop and driver portrait, even on a cold cache.
+  const photo=new Image(),url=getComputedStyle($('weekend'),'::before').backgroundImage;
+  const assets=[$('meetFace'),$('meetTeamMark')];
+  if(url.startsWith('url(')){photo.src=url.slice(4,-1).replace(/^["']|["']$/g,'');assets.push(photo)}
+  await Promise.allSettled(assets.map(img=>img.decode()));
+ }else worldUpdate(.016);
+ lastFrame=performance.now();
+ requestAnimationFrame(loop);
+});
 
 $('credits').onclick=()=>$('sources').showModal();

@@ -1,0 +1,33 @@
+<div id="pitLoad" role="status" aria-live="polite" aria-label="Loading Pitwall GP">
+ <div class="loadTop">
+  <div class="loadLogo"><i></i><i></i><i></i>PITWALL <b>26</b></div>
+  <div class="loadSeason">2026 Season<span></span></div>
+ </div>
+ <div class="loadMain">
+  <div class="loadIdentity">
+   <div class="loadVenue"><span></span><strong id="loadVenue"></strong></div>
+   <div id="loadName"></div>
+   <div class="loadData" id="loadData"></div>
+  </div>
+  <div class="loadChart" aria-hidden="true">
+   <svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+    <defs><path id="loadLap" pathLength="100"/></defs>
+    <path class="loadTicks" d="M1 9h16M9 1v16M599 9h-16M591 1v16M1 311h16M9 303v16M599 311h-16M591 303v16"/>
+    <g stroke-linejoin="round" stroke-linecap="round" fill="none">
+     <use href="#loadLap" stroke="#040812" stroke-width="15"/>
+     <use href="#loadLap" stroke="#505968" stroke-width="10"/>
+     <use href="#loadLap" stroke="#f6f8fc" stroke-width="6"/>
+     <use href="#loadLap" stroke="#ff333e" stroke-width="7" stroke-dasharray="15 85" class="loadRunning"/>
+     <use href="#loadLap" stroke="white" stroke-width="4" stroke-dasharray=".16 99.84" class="loadRunning"/>
+    </g>
+    <g id="loadMarker"><circle r="12" fill="#ff3345" opacity=".24"/><circle r="6.5" fill="#ff2838" stroke="white" stroke-width="2.4"/></g>
+   </svg>
+  </div>
+ </div>
+ <div class="loadFoot">
+  <div class="loadStatus"><span id="loadStep">Loading weekend</span><span id="loadPhase"></span></div>
+  <div class="loadBar"><div id="loadProgress"></div></div>
+  <button type="button" id="loadRetry" hidden>Retry</button>
+  <noscript>Enable JavaScript and reload to play Pitwall GP.</noscript>
+ </div>
+</div>
