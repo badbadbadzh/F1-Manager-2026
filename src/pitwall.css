@@ -1,0 +1,249 @@
+@font-face{font-family:Archivo;src:url(archivo-black.woff2) format('woff2');font-weight:900;font-display:swap}
+@font-face{font-family:Barlow;src:url(barlow-semi.woff2) format('woff2');font-weight:100 900;font-display:swap}
+body.manager{--raceRed:#fa343c;--line:#b7c4d12e;--ice:#abb6c4;--title:900 1em Archivo,Arial,sans-serif;font-family:Barlow,"Segoe UI",sans-serif}
+.manager button,.manager select{cursor:pointer;transition:background .16s,border-color .16s}
+.manager :focus-visible{outline:2px solid white;outline-offset:-3px}
+.manager button:disabled{cursor:default}
+.manager button:active:not(:disabled){filter:brightness(.86)}
+.raceScreen{--glass:linear-gradient(135deg,#141c28ec,#0b101aef);--rim:var(--line);--edge:clamp(12px,1.5vw,30px)}
+#weekend{--pageX:clamp(36px,5vw,108px);--pageY:clamp(22px,4.5vh,68px);inset:0;z-index:6;isolation:isolate;display:flex;flex-direction:column;padding:var(--pageY) var(--pageX);color:#fafbfd;background:#080d18;overflow:auto}
+#weekend:before,#weekend:after{content:"";position:absolute;inset:0;z-index:-1}
+#weekend:before{background:url(marina-dusk.jpg) 53% center / cover no-repeat}
+#weekend:after{background:linear-gradient(90deg,#040812d9,#070a155c 32%,transparent 59%),linear-gradient(0deg,#050910 1%,#050914e8 9%,transparent 32%,transparent 78%,#06091064)}
+.raceScreen.preSession>:is(#venueBug,#mgrTower,#mgrRight,#mgrDriver,#sessionBar,#transport,#mini,#splitCard,#hud,#cleanView,#groundCredit,#flightHelp){display:none!important}
+.meetTop,.meetTop nav,.pwBrand,.meetActions,.meetStats,.meetLocation,.meetFootTitle,#meetSeat,.meetPerson>span,#weekend button{display:flex;align-items:center}
+.meetTop,.meetFootTitle{justify-content:space-between}
+.pwBrand,.towerHeader strong{display:flex;gap:.19em;align-items:center;font:var(--title);transform:skew(-10deg);letter-spacing:-.055em}
+.pwBrand{font-size:clamp(21px,1.85vw,34px)}
+.pwBrand b{color:#fe4346;font:inherit;letter-spacing:-.08em}
+.pwMark{display:flex;align-items:center;gap:.084em;height:.80em;transform:skew(-17deg);margin-right:.16em}
+.pwMark i{background:var(--raceRed);height:100%;width:.24em}
+.pwMark i:first-child{width:.115em}.pwMark i:nth-child(2){width:.17em}
+.meetTop nav{gap:9px}
+#weekend button,#cleanView{padding:0;justify-content:center;color:white;line-height:1.1;background:#0b101a92;border:1px solid #f1f4ff42;border-radius:7px;backdrop-filter:blur(12px)}
+#weekend button:hover:not(:disabled),#cleanView:hover{background:#273145da;border-color:#f3f5ffbb}
+.meetTop button,#cleanView{width:42px;height:42px}
+#weekend svg,#cleanView svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+#meetAudio[aria-pressed=true] .sMute,#meetAudio[aria-pressed=false] .sWaves{display:none}
+.meetBody{width:fit-content;margin:auto 0;padding:3vh 0 4vh}
+.meetLocation,.meetFootTitle{font-size:clamp(13px,1.08vw,18px);text-transform:uppercase;letter-spacing:.16em}
+.meetLocation{gap:14px}
+.meetLocation i{display:inline-block;width:31px;height:18px;background:linear-gradient(90deg,#e72639 25%,transparent 25%),linear-gradient(#00985a 33.33%,#fff 33.33% 66.66%,#181a1d 66.66%);border-radius:2px;box-shadow:0 0 0 1px #ffffff30}
+.meetBody h1{font:var(--title);font-size:clamp(45px,min(5.55vw,9.1vh),112px);line-height:.95;text-transform:uppercase;transform:skew(-8deg);transform-origin:left bottom;letter-spacing:-.056em;margin:2.4vh 0 1.85vh -.04em;filter:drop-shadow(0 3px 15px #09112630)}
+.meetStats{gap:0;color:#fff;font-size:clamp(16px,1.36vw,24px);font-variant-numeric:tabular-nums;margin-bottom:clamp(21px,4.6vh,58px)}
+.meetStats small{font-size:.9em;color:#d1d3d9;margin-left:1px}
+.meetStats span+span:before{content:'';display:inline-block;height:.8em;width:1px;background:#ffffff58;margin:0 1em;vertical-align:middle}
+.meetBody{--controls:clamp(350px,29.3vw,490px)}
+#weekend #meetSeat{justify-content:flex-start;width:var(--controls);position:relative;overflow:hidden;text-align:left;gap:14px;background:linear-gradient(105deg,color-mix(in srgb,var(--team) 23%,#11151e),#111621de 53%);border:1px solid #ffffff48;border-left:4px solid var(--team);height:clamp(76px,9.8vh,108px);border-radius:7px;padding-right:18px;opacity:1}
+#weekend #meetSeat:hover:not(:disabled){border-color:var(--team)}
+.meetPortrait{height:100%;width:23%;position:relative;align-self:flex-end}
+.meetPortrait:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 0 23%,var(--team) 23% 29%,transparent 29% 36%,var(--team) 36% 74%,transparent 74%);opacity:.46}
+#meetFace{position:absolute;height:118%;width:118%;left:-5%;top:4%;object-fit:cover;object-position:center top}
+.meetPerson{display:grid;gap:7px;white-space:nowrap}
+#meetName{font-size:clamp(20px,1.56vw,29px);letter-spacing:-.015em}
+.meetPerson>span{gap:7px;color:#d4d8df;font-size:clamp(14px,1.08vw,18px)}
+#meetTeamMark{width:23px;height:17px;object-fit:contain}
+#meetNumber{margin-left:auto;font:var(--title);font-size:clamp(28px,2.55vw,48px);transform:skew(-9deg);letter-spacing:-.05em;color:var(--team)}
+#meetSeat:disabled svg{visibility:hidden}
+.meetActions{margin-top:14px;gap:11px;width:var(--controls)}
+#weekend .meetActions button{height:clamp(47px,6.3vh,68px);gap:10px;font-size:clamp(15px,1.16vw,20px);white-space:nowrap}
+#weekend #meetStart{flex:1.3;justify-content:space-between;background:#f52a32;border-color:#ff4b50;color:#fff;padding:0 5%;font:var(--title);font-size:clamp(13px,1.03vw,19px);text-transform:uppercase;letter-spacing:-.025em;box-shadow:0 6px 23px #e5001b2a}
+#weekend #meetStart:hover{background:#ff454b}
+#weekend #meetSetup{flex:1;background-color:#111521b8}
+.meetFootTitle{gap:19px}.meetFootTitle>span{height:1px;flex:1;background:#cad6ec44}
+#weekend #meetWeather{gap:9px;background:none;border:0;color:#e0e5f0;backdrop-filter:none;font-size:clamp(14px,1.1vw,20px)}
+#weekend #meetWeather svg:last-child{width:15px}
+.meetFoot ol{margin:1.8vh 0 0;list-style:none;display:grid;grid-template-columns:repeat(7,1fr);padding:0;gap:5px}
+.meetFoot li{padding:clamp(11px,1.55vh,19px) 1.3vw;display:flex;flex-direction:column;gap:4px;background:#a3b3d20e;border-top:2px solid #ffffff35}
+.meetFoot li.current{background:linear-gradient(#fa343c38,#fa343c0e);border-color:var(--raceRed)}
+.meetFoot li.completed{border-color:#5cc59c}
+.meetFoot li strong{font-size:clamp(15px,1.21vw,22px);display:flex;align-items:center;gap:.7em}
+.meetFoot li.current strong:before{content:"";width:7px;height:7px;background:#ff444e;border-radius:50%;box-shadow:0 0 10px #ff333379}
+.meetFoot li small{font-size:clamp(12px,.95vw,17px);font-variant-numeric:tabular-nums;color:#adb7c6;letter-spacing:.04em}
+.meetFoot li.current small{color:#ebe5e7}
+#cleanView{position:absolute;top:var(--edge);right:calc(var(--edge) + clamp(165px,14.5vw,250px) + 8px);height:38px;width:38px;z-index:4;display:grid;place-items:center}
+#cleanView svg{width:18px}
+.raceScreen.clean>:is(#mgrTower,#mgrDriver,#hud,#venueBug,#splitCard,#mgrRight,#transport,#mini,#flightHelp,#incidentAlert){display:none!important}
+.raceScreen.clean #cleanView{opacity:.25;right:var(--edge)}.raceScreen.clean #cleanView:hover{opacity:1}
+.raceScreen.replaying #cleanView{display:none}
+.manager :is(#mgrTower,#mgrDrawer,#mgrDriver,.weatherBox,#transport,#cmdPop,#splitCard,#redService,.navTabs,#raceStatus,#venueBug,.hud){
+ background:var(--glass);border:1px solid var(--line);border-radius:6px;box-shadow:0 3px 18px #02061236;backdrop-filter:blur(14px) saturate(120%);color:#f4f7fb}
+.manager #mgrTower{width:clamp(178px,14.1vw,260px);border-top:2px solid #fc3d43}
+.towerHeader{background:#0d111cbd;padding:8px 10px}
+.towerHeader strong{font-size:clamp(13px,1.06vw,21px)}
+.towerHeader>b{color:white;font:italic 900 clamp(13px,1vw,21px) Archivo;letter-spacing:-.05em}
+#lapRibbon,.metricSwitch{font-family:Barlow,sans-serif;background:#151e2a7d}
+#lapRibbon{font-size:13px;letter-spacing:.08em}
+.metricSwitch b{font-size:11px;color:#bec8d8}.metricSwitch button{line-height:21px}
+.manager #mgrTower .timing{max-height:calc(100dvh - 398px);background:none}
+.manager #mgrTower table,.manager #mgrTower td:nth-child(3){font:600 clamp(12px,1.55vh,17px) Barlow,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.manager #mgrTower td{height:clamp(17px,calc((100dvh - 400px)/22),28px);padding:0 5px}
+.manager #mgrTower td:first-child{font-size:.88em;color:#9eaabb}
+.manager #mgrTower td:nth-child(2){border-left:3px solid var(--stripe);width:35%}
+.manager #mgrTower td:nth-child(3){background:#0c11194d;padding-right:7px}
+.manager #mgrTower td:nth-child(5){display:table-cell;text-align:center;width:22px;padding:0 5px 0 0;font-size:.86em}
+.manager #mgrTower td img{width:16px;margin-right:5px}
+.manager #mgrTower .selected td{color:#080f1c;background:#fafbff}
+.manager #mgrTower .selected td:nth-child(5){background:#1a2434}
+.manager #mgrTower .selected img{background:#232f40}
+.manager .navTabs{gap:0;padding:0;overflow:hidden}
+.navTabs button{background:none;height:38px;border-radius:0;border-bottom:2px solid transparent}
+.navTabs button.active,.navTabs button:hover{background:#333e50;color:white;border-color:var(--raceRed)}
+.viewSlug{display:none}
+.manager .weatherBox{margin-top:8px}
+.manager .weatherBox>div{background:none;padding:6px 11px}
+.manager .weatherBox :is(small,b,strong),.manager #raceStatus .flagstate{font-family:Barlow,sans-serif}
+.manager .weatherBox :is(b,strong){font-size:14px}
+.manager .weatherBox small,.manager #raceStatus .flagstate{font-size:11px;letter-spacing:.07em}
+.manager #mgrDriver{border-top:2px solid var(--driverTeam)}
+.manager #driverStrip{border-radius:4px 4px 0 0;background:linear-gradient(100deg,color-mix(in srgb,var(--driverTeam) 22%,#101620),transparent);color:white;padding:7px 10px}
+.manager #driverStrip strong{font:italic 900 14px Archivo}
+.manager #driverStrip span{font:600 11px Barlow;letter-spacing:.1em}
+.manager #mgrDriver .commandCells button{background:transparent;padding:7px 10px 0;gap:4px}
+.manager #mgrDriver .commandCells button:hover{background:#53617b55}
+.manager .commandCells :is(small,b,em,label){font-family:Barlow,sans-serif}
+.manager .commandCells small{font-size:10px;color:var(--ice)}
+.manager .commandCells b{font-size:clamp(13px,1.1vw,18px)}
+.manager .commandCells em{font-size:13px}
+.manager .commandCells button label{font-size:11px;letter-spacing:.12em;background:#30394770;margin:0 -10px;padding:6px 10px;color:#fff}
+.manager .commandCells button:first-child label{color:var(--driverTeam)}
+.manager #transport{padding:5px;left:53%}
+.manager #transportTools{box-shadow:none;border:0;background:none;backdrop-filter:none}
+.manager #transport :is(button,select){font-size:14px;padding:7px 10px;background:#222c3b}
+.manager #transport #go,.manager #mgrDrawer #sim{background:#ec303a;color:white}
+.manager .raceScreen #camera{max-width:158px}
+.manager .raceScreen .hud{font:600 15px Barlow}
+.manager .raceScreen.driverEye .hud{display:none}
+@media(min-width:761px){.manager .raceScreen #splitCard{bottom:calc(var(--edge) + 141px)}.manager .raceScreen #mgrTower .timing{max-height:calc(100dvh - 350px - 2 * var(--edge))}}
+.manager #mgrDrawer{background:#101620f7;border-top:3px solid var(--raceRed)}
+.manager .drawerHead{background:#121925;position:sticky;top:0;z-index:2}
+.manager .drawerHead small{font:600 11px Barlow;letter-spacing:.14em}
+.manager .drawerHead h2,.rosterHead h2{font:900 22px Archivo;letter-spacing:-.04em}
+.manager #mgrDrawer :is(select,button),#cmdPop button,.manager dialog button{font-family:Barlow,sans-serif;font-size:15px}
+.manager dialog,.manager #cmdPop{background:#111923f7;border:1px solid #ffffff25;border-radius:9px}
+.manager dialog::backdrop{background:#060912bf;backdrop-filter:blur(10px)}
+.manager .rosterHead{padding:20px;background:#111923;border-top:3px solid var(--raceRed)}
+.manager .rosterHead small,.manager .rosterTeam h3{font:600 13px Barlow;letter-spacing:.09em;text-transform:uppercase}
+.manager .rosterHead input{padding:11px 12px;font:600 16px Barlow;background:#080e17}
+.manager .seat{background:#1a2230}.manager .seat:hover{background:#293548}
+.manager .seatName strong{font:italic 900 16px Archivo;letter-spacing:-.035em}
+.manager .seatNo{font:italic 900 25px Archivo}
+@media(max-width:1230px){
+ .manager #transport :is(button,select){font-size:12px;padding:7px}
+ .manager .raceScreen #camera{max-width:127px}
+ .manager #transport{left:54%}
+ .manager #mgrDriver .commandCells button{padding:6px 6px 0}
+ .manager .commandCells button label{margin:0 -6px}
+}
+@media(max-width:1050px){
+ .manager #transport{left:auto;right:var(--edge);transform:none}
+ .manager .raceScreen .hud{bottom:calc(var(--edge) + 54px)}
+ #weekend:before{background-position:60% center}
+ .meetFoot li{padding:12px 9px}
+}
+@media(max-width:760px),(max-height:590px){
+ .manager #mgrTower{width:150px}.manager #mgrTower td{font-size:11px;padding:0 3px}
+ .manager #mgrTower td:nth-child(5){display:none}
+ .manager #mgrTower .timing{max-height:calc(100dvh - 390px)}
+ .manager #mgrTower .towerHeader strong{font-size:11px}
+ #cleanView{top:60px;right:var(--edge);width:31px;height:30px}
+ #weekend{--pageX:4vw;--pageY:3.7vh}
+ .meetBody{--controls:min(355px,92vw)}
+ .meetFoot li{padding:6px 4px}
+ .meetFoot li strong{font-size:13px}.meetFoot li small{font-size:11px}
+ .meetFoot li.current strong:before{display:none}
+ .meetStats{margin-bottom:15px}
+ .meetBody h1{font-size:min(8vw,9vh)}
+ .meetTop button{width:34px;height:34px}
+ .meetBody{padding:12px 0}
+ #weekend #meetSeat{height:63px}
+ #weekend .meetActions button{height:41px}
+}
+@media(max-width:700px){
+ #weekend:before{background-size:auto 72%;background-position:73% top}
+ #weekend:after{background:linear-gradient(0deg,#070b14 29%,transparent 55%,#060c1766 83%),linear-gradient(90deg,#070a154d,transparent)}
+ .meetBody{width:100%;flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:5vh 0 2vh;--controls:100%}
+ .meetBody h1{font-size:clamp(36px,10vw,60px);margin:1.45vh 0}
+ .meetLocation{font-size:11px}
+ .meetLocation i{width:23px;height:14px}
+ .meetStats{font-size:15px;text-shadow:0 0 4px black;margin-bottom:auto;padding-bottom:15vh}
+ #weekend #meetSeat{height:74px}
+ .meetActions{gap:8px;margin-top:10px}
+ .meetFootTitle{font-size:11px;gap:10px}
+ .meetFoot ol{gap:2px}
+ .meetFoot li{padding:7px 3px;text-align:center;justify-content:center}
+ .meetFoot li strong{font-size:clamp(9px,2.65vw,11px);display:block;white-space:nowrap}
+ .meetFoot li small{display:none}
+ .manager #transport{bottom:8px;max-width:95vw;left:50%;transform:translateX(-50%);right:auto;width:max-content}
+ .manager #mgrDriver{bottom:62px;width:calc(100% - 2*var(--edge))}
+ .manager .raceScreen .hud{bottom:188px;max-width:49%;font-size:12px}
+ .manager .raceScreen #splitCard{left:var(--edge);right:auto;bottom:186px;transform-origin:bottom left;transform:scale(.72)}
+ .manager #mgrTower .timing{max-height:calc(100dvh - 395px)}
+ .manager #mgrTower td:nth-child(2){width:41%}
+ #cleanView{top:53px;right:calc(2*var(--edge) + 150px)}
+}
+@media(max-height:510px) and (min-width:701px){
+ #weekend{--pageY:10px}.meetBody h1{font-size:8.4vh;margin:7px 0}
+ .meetStats{margin-bottom:8px}.meetBody{padding:4px 0}
+ #weekend #meetSeat{height:51px}
+ .meetActions{margin-top:6px}.meetFootTitle{display:none}
+ .meetFoot ol{margin:4px 0 0}
+ .meetFoot li{flex-direction:row;gap:6px;align-items:center;justify-content:center}
+ .meetFoot li small{display:none}
+}
+
+/* Keep the view of the braking point clear on portrait and short screens. */
+.manager .raceScreen.clean #mini{display:none!important}
+@media(max-width:760px),(max-height:590px){
+ .manager #mgrRight{width:139px}
+ .manager .weatherBox>div{padding:4px 6px;white-space:nowrap}
+ .manager .weatherBox :is(b,strong){font-size:12px}
+ .manager .weatherBox small{font-size:9px}
+ .manager .weatherBox>div:nth-child(3),.manager .weatherBox>div:last-child{display:none}
+ .manager .raceScreen #mini{top:183px!important;width:139px!important}
+ #cleanView{top:var(--edge);right:calc(var(--edge) + 146px)}
+ .manager #venueBug{display:none}
+ .manager #mgrTower .timing{max-height:clamp(51px,calc(100dvh - 405px),22dvh)}
+ .manager #mgrTower td:nth-child(3){font-size:11px}
+ .manager #mgrTower .towerHeader{padding:6px}
+ .manager .raceScreen #splitCard{bottom:192px}
+ .manager #mgrDrawer select{font-size:14px}
+}
+@media(max-width:375px){
+ .manager #mgrTower,.manager #mgrRight{width:124px}
+ .manager #mgrTower td img{display:none}
+ .manager .raceScreen #mini{width:124px!important}
+ #cleanView{right:calc(var(--edge) + 128px)}
+ .manager #transport{padding:3px}
+ .manager #transport :is(select,button){padding:7px 4px}
+ .manager #transport #camera{max-width:106px}
+}
+@media(max-height:590px) and (min-width:580px){
+ .manager .raceScreen{--edge:8px}
+ .manager #mgrDriver{width:310px;bottom:var(--edge);transform-origin:bottom left;transform:scale(.85)}
+ .manager #driverStrip{padding:5px 10px}
+ .manager #mgrDriver .commandCells button{gap:2px}
+ .manager #transport{bottom:var(--edge);left:auto;right:var(--edge);transform:none}
+ .manager #mgrTower{transform:scale(.91);transform-origin:top left}
+ .manager #mgrTower .timing,.manager .raceScreen #mgrTower .timing{max-height:clamp(40px,calc((100dvh - 205px)/.91 - 80px),26dvh)}
+ .manager .raceScreen #splitCard,.manager .raceScreen.driverEye #splitCard{left:var(--edge);right:auto;bottom:109px;transform-origin:bottom left;transform:scale(.73)}
+ .manager .raceScreen #mini{top:175px!important}
+ .manager .raceScreen .hud{bottom:62px;font-size:12px}
+ .manager #transport #camera{max-width:119px}
+ .manager #mgrRight .navTabs button{height:31px}
+ #weekend{--pageY:10px}
+}
+@media(max-height:440px) and (min-width:580px){
+ .manager .raceScreen:not(.clean) #mini:not([hidden]){top:167px!important;width:115px!important}
+ .manager .raceScreen .hud{bottom:57px}
+ .manager .raceScreen #mgrRight .weatherBox{margin-top:5px}
+ .manager #mgrTower .towerHeader{display:none}
+ .manager .raceScreen #mgrTower .timing{max-height:clamp(34px,calc(100dvh - 252px),25dvh)}
+ .manager .raceScreen #mgrDriver{width:296px}
+ .manager .raceScreen #transport :is(select,button){padding:6px}
+}
+@media(max-height:360px){
+ .manager .raceScreen #mini,.manager .raceScreen.driverEye #mini{display:none!important}
+ .manager #mgrDriver .commandCells :is(em,small){display:none}
+ .manager .raceScreen #splitCard,.manager .raceScreen.driverEye #splitCard{bottom:85px}
+}

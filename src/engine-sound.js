@@ -21,6 +21,65 @@ function readExhaust(ctx,sample){
  for(let i=0;i<out.length;i++)out[i]=pcm[i]/32768;
  return {buf,pitch:sample.pitch};
 }
+// Stereo air rush, tyre spray and individual impacts on the helmet / microphone.
+// Each band has a separate source phase and filter, and follows the engine master.
+function makeWeatherAudio(ctx,master){
+ const rate=ctx.sampleRate;
+ let noiseSeed=291;
+ const random=()=>{
+  noiseSeed=(Math.imul(noiseSeed,1664525)+1013904223)>>>0;
+  return noiseSeed/4294967296;
+ };
+ const air=ctx.createBuffer(2,Math.round(rate*3.71),rate);
+ const drops=ctx.createBuffer(2,Math.round(rate*5.34),rate);
+ for(let channel=0;channel<2;channel++){
+  const samples=air.getChannelData(channel),taps=drops.getChannelData(channel);
+  for(let i=0;i<samples.length;i++)samples[i]=random()*2-1;
+  for(let i=0;i<taps.length;i++)taps[i]=(random()-.5)*.10;
+  // A soft initial splash and a short resonance of varying pitch and decay.
+  for(let j=0;j<1150;j++){
+   const offset=Math.floor(random()*taps.length),duration=Math.floor(rate*(.002+.012*random()));
+   const pitch=(600+4300*random())*2*Math.PI/rate,level=.08+.64*random()**3;
+   for(let n=0;n<duration;n++){
+    const pulse=Math.sin(n*pitch)*.68+(random()-.5);
+    taps[(offset+n)%taps.length]+=pulse*level*Math.exp(-n*5/duration);
+   }
+  }
+ }
+ function layer(buffer,phase,type,frequency){
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),volume=ctx.createGain();
+  source.buffer=buffer;source.loop=true;
+  filter.type=type;filter.frequency.value=frequency;filter.Q.value=.68;
+  volume.gain.value=0;
+  source.connect(filter);filter.connect(volume);volume.connect(master);
+  source.start(ctx.currentTime,phase);
+  return {source,filter,volume};
+ }
+ const wind=layer(air,0,'lowpass',420),spray=layer(air,1.75,'bandpass',2400);
+ const rain=layer(drops,.35,'lowpass',4800);
+ const smooth=(param,value)=>param.setTargetAtTime(value,ctx.currentTime,.12);
+ return function mixTrackSound(car,cam,distance,inside,external,tunnel){
+  const weather=raceWeather();
+  const speed=car.out||car.finish?0:clamp(car.v/300,0,1);
+  const exposure=external?1/(1+(distance/35)**1.5):1;
+  const garage=camMode==='Garage'||(!external&&car.road==='garage');
+  const cover=garage?.18:tunnel?.07:1;
+  const surface=localWetness(car)*speed*exposure;
+  const rainRate=external&&cam&&weather.showers.length?
+   weatherRainAt({...weather,rain:0},cam.x,cam.z):weatherAtDistance(weather.rainfall,car.d);
+  const rainfall=Math.sqrt(clamp(rainRate/10,0,1));
+  const turbulence=1+.09*Math.sin(s.elapsed*3)+.07*Math.sin(s.elapsed*8.1);
+  const airspeed=(external?0:speed)+(weather.gust/115)*cover;
+  smooth(wind.volume.gain,Math.min(.14,airspeed*.082)*turbulence*(tunnel?.28:1));
+  smooth(wind.filter.frequency,190+airspeed*(inside?380:580));
+  smooth(spray.volume.gain,surface*(inside?.048:.069));
+  smooth(spray.filter.frequency,940+speed*(inside?1200:2700));
+  smooth(spray.source.playbackRate,.78+speed*.44);
+  smooth(rain.volume.gain,cover*rainfall*(camMode==='Helmet'?.20:inside?.12:.15));
+  smooth(rain.filter.frequency,inside?3300:6400);
+ };
+}
+
 function makeEngineAudio(ctx,destination){
  const master=ctx.createGain(),limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-13;limiter.knee.value=9;limiter.ratio.value=3.5;
  master.gain.value=0;master.connect(limiter);limiter.connect(destination||ctx.destination);
@@ -77,7 +136,8 @@ function makeEngineAudio(ctx,destination){
   }
   lastLamp=count
  }
- return {ctx,master,primary,nearby:field[0],field,drive,startSignal,mute(){set(master.gain,0,ctx.currentTime,.024)}};
+ const mixTrackSound=makeWeatherAudio(ctx,master);
+ return {ctx,master,primary,mixTrackSound,nearby:field[0],field,drive,startSignal,mute(){set(master.gain,0,ctx.currentTime,.024)}};
 }
 async function audioToggle(){
  if(!sound)sound=makeEngineAudio(new AudioContext());
@@ -86,7 +146,7 @@ async function audioToggle(){
 function updateSound(){
  if(!sound)return;
  const c=s.cars[focus];if(!sounding||replay||fast||s.status!=='running'||!c){sound.mute();return}
- const p=pose(c),cam=worldUpdate?.listener,inside=camMode==='Cockpit',external=['Free camera','Broadcast','Trackside','Marina hotel','Harbour','Abu Dhabi Hill','Pit wall','Garage','Pit box'].includes(camMode);
+ const p=pose(c),cam=worldUpdate?.listener,inside=camMode==='Cockpit'||camMode==='Helmet',external=['Free camera','Broadcast','Trackside','Marina hotel','Harbour','Abu Dhabi Hill','Pit wall','Garage','Pit box'].includes(camMode);
  const velocity=c.v/3.6;
  function perspective(car,q){
   if(!cam)return {dist:12,pan:0,doppler:1};
@@ -98,6 +158,7 @@ function updateSound(){
  const listener=perspective(c,p);
  sound.master.gain.setTargetAtTime(.88,sound.ctx.currentTime,.04);
  const tunnel=c.road==='pit'&&p.y< -1;
+ sound.mixTrackSound(c,cam,listener.dist,inside,external,tunnel);
  sound.startSignal(startLampCount(),s.formation?.lightsAt||0,s.cars);
  sound.drive(sound.primary,c.out||c.finish||c.excluded||c.recovery?.parked?null:c,{volume:external?.8/(1+listener.dist/58):inside?.80:.87,pan:external?listener.pan:0,doppler:listener.doppler,lowpass:inside?4700:external?7000/(1+listener.dist/380):7900,tunnel});
  const candidates=[];

@@ -15,6 +15,30 @@ function buildShamsPavilion({T,V,site,surface,material,put,beam,elevation,scene}
  }
  function band(mat,r0,y0,r1,y1){for(let i=0;i<N;i++){const a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N;quad(mat,rim(r0,y0,a),rim(r0,y0,b),rim(r1,y1,b),rim(r1,y1,a))}}
  function deck(r,h){band(dark,.01,h-.42,r-.13,h-.42);band(metal,r-.13,h-.42,r,h);band(stone,r,h,.01,h);band(lamp,r-.05,h-.18,r-.03,h-.09)}
+ // A low, stepped elliptical drum sits below the lounges. Continue it into
+ // the terrain, including the downhill side of the bank behind turn one.
+ band(stone,15.4,-3.6,15.4,.20);
+ for(let i=0;i<5;i++){
+  const r=15.4-.58*i,h=.20+i*.145;
+  band(stone,r,h,r-.58,h);band(metal,r-.58,h,r-.58,h+.145)
+ }
+ band(stone,12.5,.925,4.25,.925);
+ band(window,10.45,.925,10.45,4.21);band(dark,10.5,1.02,10.5,1.27);
+ deck(12.23,4.57);band(lamp,12.23,4.36,12.23,4.48);
+ for(let i=0;i<32;i++){
+  const a=i*Math.PI/16,b=a+Math.PI/16;
+  beam(rim(10.54,.94,a),rim(10.54,4.20,a),.116,0x8a979a);
+  if(i%2===0)beam(rim(11.27,.92,a),rim(11.73,4.21,a),.26,0xd9d4c6);
+  if(i%4===0)bandSegment(lamp,10.53,3.57,4.05,a+.014,b-.014);
+ }
+ function bandSegment(mat,r,y0,y1,a,b){
+  quad(mat,rim(r,y0,a),rim(r,y0,b),rim(r,y1,b),rim(r,y1,a))
+ }
+ for(let i=0;i<48;i++){
+  const a=i*Math.PI/24,b=a+Math.PI/24;
+  if((i*13)%17>7)bandSegment(lamp,9.99,21.56,22.30,a+.01,b-.01);
+  if((i*17)%23>8)bandSegment(lamp,11.36,26.07,26.79,a+.01,b-.01);
+ }
  band(stone,5.8,0,6.3,3);band(window,6.3,3,7.9,11);band(window,7.9,11,9.3,18.7);
  for(const [h,r] of [[3,6.5],[7,7.3],[11,8.1],[15,8.9]])band(metal,r,h,r,h+.16);
  for(let j=0;j<3;j++)for(let k=0;k<20;k++)for(let sign of [-1,1]){

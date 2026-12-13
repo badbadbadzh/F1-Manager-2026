@@ -14,6 +14,7 @@ const scripts = [
   'venue-ground.js',
   'weather-data.js',
   'weather.js',
+  'weather-fx.js',
   'people-art.js',
   'human.js',
   'engine.js',
@@ -29,11 +30,18 @@ const scripts = [
   'grandstand-cards.js',
   'free-camera.js',
   'yas-landmarks.js',
+  'pit-detail.js',
+  'circuit-architecture.js',
+  'grandstand-structure.js',
+  'onboard.js',
+  'marina-water.js',
+  'track-signals.js',
   'world.js',
   'broadcast.js',
   'manager.js',
   'engine-recordings.js',
   'engine-sound.js',
+  'weekend.js',
   'ui.js',
 ];
 
@@ -41,9 +49,18 @@ function readSource(name) {
   return fs.readFileSync(path.join(__dirname, 'src', name), 'utf8');
 }
 
+const styles = readSource('pitwall.css').replace(/url\(([^)]+\.(woff2|jpg))\)/g, (_, name, type) => {
+  const mime = type === 'jpg' ? 'image/jpeg' : 'font/woff2';
+  return 'url(data:' + mime + ';base64,' + fs.readFileSync(path.join(__dirname, 'src', name), 'base64') + ')';
+});
+
+const fontLicense = ['archivoblack', 'barlowsemicondensed'].map(name =>
+  fs.readFileSync(path.join(__dirname, 'credits', name + '.txt'), 'utf8')
+).join('\n');
+
 const page = [
-  readSource('layout.html'),
-  '<script>/* ', readSource('three-license.txt'), ' */', readSource('three.js'), '</script>\n',
+  readSource('layout.html').replace('</head>', () => '<style>' + styles + '</style></head>'),
+  '<script>/* ', fontLicense, '\n', readSource('three-license.txt'), ' */', readSource('three.js'), '</script>\n',
   '<script>', scripts.map(readSource).join('\n'), '</script></body></html>',
 ].join('');
 const output = path.join(__dirname, 'docs');

@@ -25,7 +25,14 @@ function carShadowLibrary(T,geometry){
    float stamp(float i){return texture2D(atlas,(vec2(mod(i,3.),2.-floor(i/3.))+coord)/3.).a;}
    void main(){float a=mod(angle*1.27323954,8.);
     float sun=mix(stamp(floor(a)),stamp(mod(floor(a)+1.,8.)),fract(a));
-    float ao=stamp(8.);gl_FragColor=vec4(.042,.050,.059,(ao*.32+sun*sunWeight*.40*(1.-ao*.30))*grounding);}`});
+    float ao=stamp(8.);
+    vec2 p=vec2(5.6,8.)*(coord-.5);
+    float nose=length((p-vec2(0.,-1.5))/vec2(.40,.95));
+    float pan=length((p-vec2(0.,.40))/vec2(1.10,2.58));
+    float rubber=min(length((vec2(abs(p.x),p.y)-vec2(.77,1.95))/vec2(.30,.40)),length((vec2(abs(p.x),p.y)-vec2(.785,-1.45))/vec2(.27,.36)));
+    float contact=max(1.-smoothstep(.25,1.06,rubber),.78*(1.-smoothstep(.35,1.1,min(nose,pan))));
+    float shade=1.-(1.-.48*ao)*(1.-.73*contact)*(1.-.47*sun*sunWeight);
+    gl_FragColor=vec4(.012,.014,.019,shade*grounding);}`});
   const m=new T.Mesh(plane,mat);m.position.y=.012;m.renderOrder=1;return m
  }
  return {create}

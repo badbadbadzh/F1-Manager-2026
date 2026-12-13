@@ -7,8 +7,10 @@ function makeDock(id,markup){let e=document.createElement('section');e.id=id;e.i
 function panel(name){mgr.drawer=mgr.drawer===name?null:name;applyPanel();updatePanel()}
 function applyPanel(){
  let view=mgr.drawer,drawer=$('mgrDrawer');drawer.hidden=!view;
- for(let key of ['strategy','data','options'])$('page-'+key).hidden=key!==view;
- $('drawerHeading').textContent=({strategy:'Team strategy',data:'Timing & race control',options:'View settings'})[view]||'';
+ if(view==='weather'){drawer.scrollTop=0;$('forecastOffset').value=0;updateForecast(raceWeather())}
+ document.querySelector('.weatherBox').setAttribute('aria-expanded',String(view==='weather'));
+ for(let key of ['strategy','data','options','weather'])$('page-'+key).hidden=key!==view;
+ $('drawerHeading').textContent=({strategy:'Team strategy',data:'Timing & race control',options:'View settings',weather:'Track weather'})[view]||'';
  for(let b of document.querySelectorAll('[data-pane]'))b.classList.toggle('active',b.dataset.pane===(view||'race'));
 }
 function tempModel(){const w=raceWeather();return {...w,air:w.air.toFixed(1),track:w.track.toFixed(1),rubber:gripLevel()*(1-w.wet*.8)}}
@@ -28,20 +30,161 @@ function updateYellowNotice(){
  const clip=(s.clips||[]).findLast(x=>Math.abs(x.at-event.at)<.12&&x.flag==='Yellow');
  $('yellowMessage').textContent=cleared?'Green flag. Racing may resume.':(clip?clip.ids.map(i=>drivers[i].code).join(' / ')+' · '+clip.reason+'. ':'')+'Reduce speed. No overtaking.';
 }
+function installForecast(){
+ const weatherCard=document.querySelector('.weatherBox');
+ weatherCard.setAttribute('role','button');
+ weatherCard.setAttribute('aria-controls','page-weather');
+ weatherCard.setAttribute('aria-label','Open track weather and 20-minute forecast');
+ weatherCard.title='Track weather and 20-minute forecast';
+ weatherCard.tabIndex=0;
+ weatherCard.onclick=()=>panel('weather');
+ weatherCard.onkeydown=e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();weatherCard.click()}
+ };
+ $('weatherMode').replaceChildren(...weatherModes.map(([value,label])=>new Option(label,value)));
+ const pane=document.createElement('div');
+ pane.id='page-weather';
+ pane.hidden=true;
+ pane.innerHTML=`
+  <div class="wxHeader"><strong id="wxTime"></strong><span id="wxAdvice"></span></div>
+  <div class="wxMain">
+   <div class="wxPlot">
+    <canvas id="wxMap" width="872" height="326" aria-label="Water depth around Yas Marina"></canvas>
+    <div class="wxLegend"><span>Dry</span><i></i><span>Damp</span><i></i><span>Wet</span><i></i><span>Standing water</span></div>
+   </div>
+   <table id="wxSegments"><thead><tr><th>Sector</th><th>Rain / h</th><th>Racing line</th><th>Off line</th></tr></thead><tbody></tbody></table>
+   <div class="wxForecastHeading"><div id="wxTabs"><button data-wx="rain" aria-pressed="true">Rainfall</button><button data-wx="track" aria-pressed="false">Track temp</button><button data-wx="wind" aria-pressed="false">Wind</button></div><span id="wxRate"></span></div>
+   <div class="wxTimeline">
+    <canvas id="wxGraph" width="872" height="150" aria-label="Rain intensity over the next 20 minutes"></canvas>
+    <input id="forecastOffset" type="range" min="0" max="40" step="1" value="0" aria-label="Preview weather over the next 20 minutes">
+   </div>
+   <div class="wxTicks"><span>Now</span><span>+5 min</span><span>+10 min</span><span>+15 min</span><span>+20 min</span></div>
+   <div class="wxTelemetry" id="wxClimate"></div>
+   <div class="wxFooter"><small id="wxSource"></small><button id="wxSettings">Weather settings</button></div>
+  </div>`;
+ $('mgrDrawer').append(pane);
+ $('wxSettings').onclick=()=>panel('options');
+ $('forecastOffset').oninput=()=>updateForecast(raceWeather());
+ $('wxTabs').onclick=event=>{
+  const tab=event.target.closest('[data-wx]');
+  if(!tab)return;
+  for(const button of $('wxTabs').children)button.setAttribute('aria-pressed',String(button===tab));
+  $('wxGraph').setAttribute('aria-label',tab.textContent+' over the next 20 minutes');
+  lastForecastFrame=null;updateForecast(raceWeather());
+ };
+}
+function drawWeatherGraph(frames,selected){
+ const chart=$('wxGraph'),ctx=chart.getContext('2d'),width=chart.width,height=chart.height;
+ ctx.clearRect(0,0,width,height);
+ const x=i=>i*(width-16)/(frames.length-1)+8;
+ const metric=$('wxTabs').querySelector('[aria-pressed="true"]').dataset.wx;
+ const values=frames.map(frame=>frame[metric]);
+ const low=metric==='track'?Math.floor(Math.min(...values)-.35):0;
+ const high=metric==='rain'?12:Math.ceil(Math.max(...values)+.35);
+ const y=frame=>height-9-(height-18)*clamp((frame[metric]-low)/(high-low),0,1);
+ const labels={rain:' mm/h',track:' °C',wind:' km/h'};
+ $('wxRate').textContent=frames[selected][metric].toFixed(1)+labels[metric];
+ ctx.strokeStyle='#333b46';ctx.lineWidth=2;
+ for(let j=0;j<5;j++){
+  ctx.beginPath();ctx.moveTo(x(j*10),0);ctx.lineTo(x(j*10),height);ctx.stroke();
+ }
+ for(let j=0;j<3;j++){
+  ctx.beginPath();ctx.moveTo(0,4+j*(height-8)*.5);ctx.lineTo(width,4+j*(height-8)*.5);ctx.stroke();
+ }
+ const gradient=ctx.createLinearGradient(0,0,0,height);
+ gradient.addColorStop(0,'#3893e6b0');gradient.addColorStop(1,'#338cf216');
+ ctx.beginPath();frames.forEach((frame,i)=>ctx.lineTo(x(i),y(frame)));
+ ctx.strokeStyle='#63bbff';ctx.lineWidth=4;ctx.stroke();
+ ctx.lineTo(width,height);ctx.lineTo(0,height);ctx.closePath();
+ ctx.fillStyle=gradient;ctx.fill();
+ ctx.beginPath();ctx.moveTo(x(selected),0);ctx.lineTo(x(selected),height);
+ ctx.strokeStyle='#ff403b';ctx.stroke();
+ ctx.beginPath();ctx.arc(x(selected),y(frames[selected]),7,0,Math.PI*2);
+ ctx.fillStyle='#fff';ctx.fill();
+}
+function drawWaterMap(w){
+ const chart=$('wxMap'),ctx=chart.getContext('2d'),width=chart.width,height=chart.height;
+ const xy=p=>[width*.5+(p.x-85)*.385,height*.5+(p.z-50)*.385];
+ ctx.clearRect(0,0,width,height);
+ ctx.strokeStyle='#242a33';ctx.lineWidth=1;
+ for(let i=0;i<width;i+=42){
+  ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,height);ctx.moveTo(0,i);ctx.lineTo(width,i);ctx.stroke();
+ }
+ const route=(a,b,color,size)=>{
+  ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=size;ctx.lineJoin=ctx.lineCap='round';
+  for(let d=a;d<b;d+=10)ctx.lineTo(...xy(road(d)));
+  ctx.lineTo(...xy(road(b)));ctx.stroke();
+ };
+ route(0,L,'#060a0f',19);
+ route(0,L,'#758393',13);
+ for(let i=0;i<180;i++){
+  const start=L*i/180,wet=filmWetness(weatherAtDistance(w.line,start));
+  if(wet>.08)route(start,start+L/180,wet>.7?'#3981ff':wet>.45?'#36c7ee':'#9ddee8',13);
+ }
+ ctx.font='bold 23px Consolas, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+ const labels=[[540,2,-40],[2320,0,-27],[4250,-95,-21]];
+ labels.forEach(([d,dx,dy],i)=>{
+  const [x,y]=xy(road(d));
+  ctx.lineWidth=5;ctx.strokeStyle='#10141a';ctx.strokeText('S'+(i+1),x+dx,y+dy);
+  ctx.fillStyle='#f7f8fa';ctx.fillText('S'+(i+1),x+dx,y+dy);
+ });
+ const [x,y]=xy(road(0));
+ ctx.fillStyle='#fff';ctx.fillRect(x-13,y-3,26,6);
+}
+let lastForecastFrame,lastForecastIndex;
+function updateForecast(current){
+ const index=+$('forecastOffset').value;
+ if(lastForecastFrame===current&&lastForecastIndex===index)return;
+ lastForecastFrame=current;lastForecastIndex=index;
+ const frames=forecastWeather(),w=frames[index];
+ drawWaterMap(w);drawWeatherGraph(frames,index);
+ const tyre=weatherTyre(w.wet);
+ $('wxTime').textContent=(index?'+'+(index/2)+' min':'Now')+' · '+w.time+' GST';
+ $('forecastOffset').setAttribute('aria-valuetext',$('wxTime').textContent);
+ $('wxAdvice').textContent=tyre===4?'Full wets':tyre===3?'Intermediates':'Slicks';
+ $('wxAdvice').style.color=tyre===4?'#61a9ff':tyre===3?'#60e39b':'#ffffff';
+
+ const cells=[[],[],[]];
+ weatherSites.forEach((site,i)=>cells[site.sector].push(i));
+ $('wxSegments').tBodies[0].innerHTML=cells.map((indices,i)=>{
+  const mean=key=>indices.reduce((sum,index)=>sum+w[key][index],0)/indices.length;
+  return '<tr><td>S'+(i+1)+'</td><td>'+mean('rainfall').toFixed(1)+' mm</td><td>'+mean('line').toFixed(2)+' mm</td><td>'+mean('edge').toFixed(2)+' mm</td></tr>';
+ }).join('');
+ const wind=windName(w.heading)+' '+Math.round(w.wind)+' km/h';
+ const values=[['Air',w.air.toFixed(1)+' °C'],['Track',w.track.toFixed(1)+' °C'],['Humidity',Math.round(w.humidity)+'%'],['Wind',wind],['Gusts',Math.round(w.gust)+' km/h'],['Pressure',Math.round(w.pressure)+' hPa']];
+ $('wxClimate').innerHTML=values.map(([label,value])=>'<div><small>'+label+'</small><b>'+value+'</b></div>').join('');
+ $('wxSource').textContent=w.source+' · '+Math.round(w.cloud)+'% cloud cover';
+}
+function updateWeatherPanel(){
+ const t=tempModel();
+ $('surfaceState').textContent=t.wet>.7?'Very wet':t.surface;
+ $('weatherSource').textContent=t.rain>.08?t.rain.toFixed(1)+' mm/h':windName(t.heading)+' '+Math.round(t.wind)+' km/h';
+ $('weatherMode').value=s.weatherMode;
+ $('weatherRoll').hidden=s.weatherMode!=='random';
+ $('weatherRefresh').hidden=s.weatherMode!=='weekend';
+ const day=['Fri 4 Dec','Fri 4 Dec','Sat 5 Dec','Sat 5 Dec','Sat 5 Dec','Sat 5 Dec','Sun 6 Dec'][s.stage];
+ $('weatherDetails').textContent=t.source+' · '+day+' · '+t.time+' GST · Wind '+Math.round(t.wind)+' km/h · Cloud '+Math.round(t.cloud)+'%'+(t.source==='Local forecast'?' · Estimated track temperature':'');
+ $('localTime').textContent=t.time+' GST';
+ $('ambientTemp').textContent=t.air+'°C';
+ $('trackTemp').textContent=t.track+'°C';
+ $('mgrGrip').textContent=t.wet>.48?'Very low':t.wet>.22||t.rubber<.25?'Low':t.rubber<.7?'Normal':'High';
+ if(mgr.drawer==='weather')updateForecast(raceWeather());
+}
+
 function installManager(){
  let dataCard=$('inspect').closest('section'),stratCard=$('fields').closest('section'),timing=$('rows').closest('.timing'),settings=overlayTools;
  document.body.classList.add('manager');document.body.prepend(stage);stage.classList.add('raceScreen');
  makeDock('venueBug','<span class="trackStripe"></span><b>YAS MARINA</b><i></i><span>ABU DHABI GP</span>');
  const tower=makeDock('mgrTower','<div class="towerHeader"><strong><i>///</i> PITWALL</strong><b id="mgrSession"></b></div><div id="lapRibbon"></div><div class="metricSwitch"><button id="metricPrev" aria-label="Previous timing metric">‹</button><b id="mgrMetric">INTERVAL</b><button id="metricNext" aria-label="Next timing metric">›</button></div>');
  tower.append(timing);
- const right=makeDock('mgrRight','<nav class="navTabs"><button data-pane="data" title="Timing and race control" aria-label="Timing and race control">'+interfaceIcon('timing')+'</button><button data-pane="race" class="active" title="Race view" aria-label="Race view">'+interfaceIcon('race')+'</button><button data-pane="strategy" title="Team strategy" aria-label="Team strategy">'+interfaceIcon('strategy')+'</button><button data-pane="options" title="Settings" aria-label="View settings">'+interfaceIcon('settings')+'</button></nav><div class="viewSlug">RACE VIEW</div><div class="weatherBox" title="Yas Marina weather"><div><b id="localTime"></b><span>'+interfaceIcon('weather')+' <strong id="ambientTemp"></strong></span></div><div><small>TRACK</small><b id="trackTemp"></b></div><div><small>SURFACE</small><b id="surfaceState"></b></div><div><small>WEATHER</small><b id="weatherSource"></b></div><div><small>GRIP</small><b id="mgrGrip"></b></div></div><div id="raceStatus"></div>');
+ const right=makeDock('mgrRight','<nav class="navTabs"><button data-pane="data" title="Timing and race control" aria-label="Timing and race control">'+interfaceIcon('timing')+'</button><button data-pane="race" class="active" title="Race view" aria-label="Race view">'+interfaceIcon('race')+'</button><button data-pane="strategy" title="Team strategy" aria-label="Team strategy">'+interfaceIcon('strategy')+'</button><button data-pane="options" title="Settings" aria-label="View settings">'+interfaceIcon('settings')+'</button></nav><div class="viewSlug">RACE VIEW</div><div class="weatherBox" title="Yas Marina weather"><div><b id="localTime"></b><span>'+interfaceIcon('weather')+' <strong id="ambientTemp"></strong></span></div><div><small>TRACK</small><b id="trackTemp"></b></div><div><small>SURFACE</small><b id="surfaceState"></b></div><div><small>FORECAST <span class="wxOpen" aria-hidden="true" style="display:inline">›</span></small><b id="weatherSource"></b></div><div><small>GRIP</small><b id="mgrGrip"></b></div></div><div id="raceStatus"></div>');
  right.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.pane==='race'){mgr.drawer=null;applyPanel()}else panel(b.dataset.pane)});
  const drawer=makeDock('mgrDrawer','<div class="drawerHead"><div><small>YAS MARINA &nbsp; / &nbsp; PADDOCK</small><h2 id="drawerHeading"></h2></div><button id="closePane" aria-label="Close panel">×</button></div><div id="page-strategy"></div><div id="page-data"></div><div id="page-options"></div>');
  $('closePane').onclick=()=>{mgr.drawer=null;applyPanel()};$('page-strategy').append($('week'),stratCard);$('page-data').append(dataCard);
  $('page-options').append(settings,$('audio'),$('full'),$('credits'),$('reset'));
  const weather=document.createElement('section');weather.className='weatherControls';
- weather.innerHTML='<label>Weekend weather <select id="weatherMode"><option value="weekend">Race weekend (GST)</option><option value="random">Random weekend</option></select></label><p id="weatherDetails"></p><button id="weatherRefresh">Update circuit observations</button><button id="weatherRoll">Generate another weekend</button><small id="weatherFeedback" aria-live="polite"></small>';
- $('page-options').prepend(weather);
+ weather.innerHTML='<label>Weekend weather <select id="weatherMode"></select></label><p id="weatherDetails"></p><button id="weatherRefresh">Update circuit observations</button><button id="weatherRoll">Generate another weekend</button><small id="weatherFeedback" aria-live="polite"></small>';
+ $('page-options').prepend(weather);installForecast();
  $('weatherMode').onchange=e=>{s.weatherMode=e.target.value;applyGridWeather();$('weatherFeedback').textContent='';persist();render()};
  $('weatherRoll').onclick=()=>{s.weatherSeed=(Math.random()*2147483647)|0;applyGridWeather();persist();render()};
  $('weatherRefresh').onclick=async()=>{let b=$('weatherRefresh');b.disabled=true;$('weatherFeedback').textContent='Checking circuit observations…';try{$('weatherFeedback').textContent=await refreshObservations(s.stage)?'Circuit observations updated.':'No observations published for this session yet.'}catch{$('weatherFeedback').textContent='Weather service unavailable. Saved weekend data in use.'}finally{b.disabled=false;render()}};
@@ -102,7 +245,7 @@ function updateManager(field,c){
    $(id).dataset.level=choices.indexOf(selected)+1;$(id).innerHTML=choices.map((x,i)=>'<i class="'+(i<=choices.indexOf(selected)?'lit':'')+'"></i>').join('');$(id).title=selected;
  }
  for(let b of document.querySelectorAll('#mgrDriver [data-cmd]'))b.disabled=b.dataset.cmd!=='box'&&(mine.excluded||mine.out||mine.finish||s.status==='finished'||(b.dataset.cmd==='pace'&&s.auto==='Engineer'&&isRace()));
- let t=tempModel();$('surfaceState').textContent=t.surface;$('weatherSource').textContent=t.source;$('weatherMode').value=s.weatherMode;$('weatherRoll').hidden=s.weatherMode!=='random';$('weatherRefresh').hidden=s.weatherMode==='random';$('weatherDetails').textContent=t.source+' · '+['Fri 4 Dec','Fri 4 Dec','Sat 5 Dec','Sat 5 Dec','Sat 5 Dec','Sat 5 Dec','Sun 6 Dec'][s.stage]+' · '+t.time+' GST · Wind '+Math.round(t.wind)+' km/h · Cloud '+Math.round(t.cloud)+'%'+(t.source==='Local forecast'?' · Estimated track temperature':'');$('localTime').textContent=t.time+' GST';$('ambientTemp').textContent=t.air+'°C';$('trackTemp').textContent=t.track+'°C';$('mgrGrip').textContent=t.wet>.48?'Very low':t.rubber<.25?'Low':t.rubber<.7?'Normal':'High';
+ updateWeatherPanel();
  let towerRows=$('rows').rows;
  for(let j=0;j<field.length;j++){let x=field[j],row=towerRows[j],rival=field[j-1],best=leader.best,txt;
  if(x.out)txt='OUT';else if(isRace()&&x.service>0)txt='PIT';else if(mgr.mode==='Tyres')txt=compounds[x.t][0]+' · '+x.age.toFixed(0)+'L';else if(mgr.mode==='Speed')txt=Math.round(x.v)+' km/h';else if(mgr.mode==='Best lap')txt=lapTime(x.best);else if(mgr.mode==='Last lap')txt=lapTime(x.laps.at(-1)?.t);else if(isRace()){let laps=lapDeficit(x,leader);txt=!j?'Leader':laps?'+'+laps+' Lap'+(laps===1?'':'s'):gap(x,mgr.mode==='Leader'?leader:rival)}else{let ref=mgr.mode==='Leader'?best:rival?.best;txt=!j?lapTime(x.best):x.best&&ref?'+'+(x.best-ref).toFixed(3):'—'}
