@@ -59,6 +59,11 @@ function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}
   pixels[4*i+2]=Math.round(255*(.5+raceLane(d,0)*7.05/(16*trackHalfWidth(d))));
  }
  lapWater.needsUpdate=true;
+ // Blend around each portal to avoid a hard seam in the asphalt.
+ const [inlet,outlet]=isMonaco?monacoRoute.tunnel:[389,455];
+ const shelter=isMonaco?
+  `(1.-pitPaving)*smoothstep(${inlet-4}.,${inlet}.,paving.w)*(1.-smoothstep(${outlet}.,${outlet+4}.,paving.w))`:
+  'pitPaving*smoothstep(377.,391.,pitDistance)*(1.-smoothstep(452.,465.,pitDistance))';
  for(const mat of [asphalt,pitSurface]){
   mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,{
@@ -78,7 +83,7 @@ function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}
      float coarse=texture2D(aggregate,paving.xy*.091).r-.435;
      diffuseColor.rgb*=1.+aggregateTone*.91+coarse*.25;
      float pitDistance=paving.w-${L}.;
-     float shelter=pitPaving*smoothstep(377.,391.,pitDistance)*(1.-smoothstep(452.,465.,pitDistance));
+     float shelter=${shelter};
      diffuseColor.rgb*=1.-.26*shelter;
      vec4 wet=texture2D(wetStrip,vec2(paving.w/${L}.,.5));
      // The path recorded in the 1-D weather texture is also the rubbered line.
@@ -147,8 +152,9 @@ function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}
   windUV.copy(windOffset).multiplyScalar(1/6500);
   spray(camera,w,camera===mapCam);
   const viewed=s.cars[focus],d=mod(viewed.d,L);
-  const sheltered=camMode==='Garage'||(camMode!=='Free camera'&&camera.position.y<7&&
-   (viewed.road==='garage'||viewed.road==='pit'&&d>389&&d<455));
+  const attached=['Broadcast','Chase','Cockpit','Airbox onboard','Rear wing','Helmet','Helmet detail','Livery view','Cooling inlets'].includes(camMode);
+  const sheltered=camMode==='Garage'||camMode==='Tunnel'||(attached&&camera.position.y<displayPose(viewed).y+7&&
+   shelteredSection(viewed.road,d));
   const rain=w.showers.length?weatherRainAt({...w,rain:0},camera.position.x,camera.position.z):w.rain;
   visor(sheltered?0:rain,viewed,camera);
   drops.visible=rain>.08&&camera!==mapCam&&!sheltered;
@@ -212,7 +218,7 @@ function makeTyreSpray(T,scene,noise,elevation){
   if(!points.visible)return;
   let count=0;
   material.uniforms.projectionScale.value=canvas.height*.5*camera.projectionMatrix.elements[5];
-  material.uniforms.night.value=tunnelSmooth(17.52,18.3,sessionHour());
+  material.uniforms.night.value=tunnelSmooth(circuit.sunset-.03,circuit.sunset+.75,sessionHour());
   for(const car of s.cars){
    if(car.excluded||car.out||car.finish||car.road!=='track'||car.v<40)continue;
    const film=localWetness(car);

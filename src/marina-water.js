@@ -5,7 +5,7 @@ function harbourMirror({T,scene,water,renderer,soft}){
  const camera=new T.PerspectiveCamera(),projection=new T.Matrix4();
  const direction=new T.Vector3(),plane=new T.Plane(),clip=new T.Vector4(),q=new T.Vector4();
  const level=water.position.y,mirrorReady={value:0},normal=new T.Vector3(0,1,0);
- const skyBox=new T.Box3(new T.Vector3(-597,level,81),new T.Vector3(-69,level,471));
+ const skyBox=isMonaco?new T.Box3(new T.Vector3(145,level,-220),new T.Vector3(865,level,545)):new T.Box3(new T.Vector3(-597,level,81),new T.Vector3(-69,level,471));
  const view=new T.Frustum(),matrix=new T.Matrix4();
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,
@@ -61,12 +61,12 @@ function harbourMirror({T,scene,water,renderer,soft}){
  let last=-1,refreshAt=0;
  function update(cam){
   const now=performance.now();
-  if(!cam.isPerspectiveCamera||cam.position.y<2.1||skyBox.distanceToPoint(cam.position)>480||
+  if(isMonaco&&cam.position.y<13&&camMode!=='Harbour'||!cam.isPerspectiveCamera||cam.position.y<2.1||skyBox.distanceToPoint(cam.position)>480||
      !view.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsBox(skyBox)){
    mirrorReady.value=0;return;
   }
   if(mirrorReady.value && last===camMode && now<refreshAt)return;
-  last=camMode;refreshAt=now+(soft?450:115);
+  last=camMode;refreshAt=now+(soft?450:isMonaco?260:115);
   camera.position.copy(cam.position);camera.position.y=2*level-camera.position.y;
   cam.getWorldDirection(direction);direction.y*=-1;
   camera.up.set(0,1,0).applyQuaternion(cam.quaternion);camera.up.y*=-1;

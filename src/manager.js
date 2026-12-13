@@ -7,7 +7,8 @@ function makeDock(id,markup){let e=document.createElement('section');e.id=id;e.i
 function panel(name){mgr.drawer=mgr.drawer===name?null:name;applyPanel();updatePanel()}
 function applyPanel(){
  let view=mgr.drawer,drawer=$('mgrDrawer');drawer.hidden=!view;
- if(view==='weather'){drawer.scrollTop=0;$('forecastOffset').value=0;updateForecast(raceWeather())}
+ if(view)drawer.scrollTop=0;
+ if(view==='weather'){$('forecastOffset').value=0;updateForecast(raceWeather())}
  document.querySelector('.weatherBox').setAttribute('aria-expanded',String(view==='weather'));
  for(let key of ['strategy','data','options','weather'])$('page-'+key).hidden=key!==view;
  $('drawerHeading').textContent=({strategy:'Team strategy',data:'Timing & race control',options:'View settings',weather:'Track weather'})[view]||'';
@@ -49,7 +50,7 @@ function installForecast(){
   <div class="wxHeader"><strong id="wxTime"></strong><span id="wxAdvice"></span></div>
   <div class="wxMain">
    <div class="wxPlot">
-    <canvas id="wxMap" width="872" height="326" aria-label="Water depth around Yas Marina"></canvas>
+    <canvas id="wxMap" width="872" height="326" aria-label="Water depth around ${circuit.venue}"></canvas>
     <div class="wxLegend"><span>Dry</span><i></i><span>Damp</span><i></i><span>Wet</span><i></i><span>Standing water</span></div>
    </div>
    <table id="wxSegments"><thead><tr><th>Sector</th><th>Rain / h</th><th>Racing line</th><th>Off line</th></tr></thead><tbody></tbody></table>
@@ -104,7 +105,7 @@ function drawWeatherGraph(frames,selected){
 }
 function drawWaterMap(w){
  const chart=$('wxMap'),ctx=chart.getContext('2d'),width=chart.width,height=chart.height;
- const xy=p=>[width*.5+(p.x-85)*.385,height*.5+(p.z-50)*.385];
+ const xy=makeMapProjection(width,height,55,40);
  ctx.clearRect(0,0,width,height);
  ctx.strokeStyle='#242a33';ctx.lineWidth=1;
  for(let i=0;i<width;i+=42){
@@ -118,11 +119,11 @@ function drawWaterMap(w){
  route(0,L,'#060a0f',19);
  route(0,L,'#758393',13);
  for(let i=0;i<180;i++){
-  const start=L*i/180,wet=filmWetness(weatherAtDistance(w.line,start));
+  const start=L*i/180,wet=shelteredSection('track',start)?0:filmWetness(weatherAtDistance(w.line,start));
   if(wet>.08)route(start,start+L/180,wet>.7?'#3981ff':wet>.45?'#36c7ee':'#9ddee8',13);
  }
  ctx.font='bold 23px Consolas, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
- const labels=[[540,2,-40],[2320,0,-27],[4250,-95,-21]];
+ const labels=sectorPositions.map(d=>[d,0,-21]);
  labels.forEach(([d,dx,dy],i)=>{
   const [x,y]=xy(road(d));
   ctx.lineWidth=5;ctx.strokeStyle='#10141a';ctx.strokeText('S'+(i+1),x+dx,y+dy);
@@ -139,7 +140,7 @@ function updateForecast(current){
  const frames=forecastWeather(),w=frames[index];
  drawWaterMap(w);drawWeatherGraph(frames,index);
  const tyre=weatherTyre(w.wet);
- $('wxTime').textContent=(index?'+'+(index/2)+' min':'Now')+' · '+w.time+' GST';
+ $('wxTime').textContent=(index?'+'+(index/2)+' min':'Now')+' · '+w.time+' '+circuit.timezone;
  $('forecastOffset').setAttribute('aria-valuetext',$('wxTime').textContent);
  $('wxAdvice').textContent=tyre===4?'Full wets':tyre===3?'Intermediates':'Slicks';
  $('wxAdvice').style.color=tyre===4?'#61a9ff':tyre===3?'#60e39b':'#ffffff';
@@ -162,9 +163,9 @@ function updateWeatherPanel(){
  $('weatherMode').value=s.weatherMode;
  $('weatherRoll').hidden=s.weatherMode!=='random';
  $('weatherRefresh').hidden=s.weatherMode!=='weekend';
- const day=['Fri 4 Dec','Fri 4 Dec','Sat 5 Dec','Sat 5 Dec','Sat 5 Dec','Sat 5 Dec','Sun 6 Dec'][s.stage];
- $('weatherDetails').textContent=t.source+' · '+day+' · '+t.time+' GST · Wind '+Math.round(t.wind)+' km/h · Cloud '+Math.round(t.cloud)+'%'+(t.source==='Local forecast'?' · Estimated track temperature':'');
- $('localTime').textContent=t.time+' GST';
+ const day=circuit.dates[Math.floor(circuit.minutes[s.stage]/1440)];
+ $('weatherDetails').textContent=t.source+' · '+day+' · '+t.time+' '+circuit.timezone+' · Wind '+Math.round(t.wind)+' km/h · Cloud '+Math.round(t.cloud)+'%'+(t.source==='Local forecast'?' · Estimated track temperature':'');
+ $('localTime').textContent=t.time+' '+circuit.timezone;
  $('ambientTemp').textContent=t.air+'°C';
  $('trackTemp').textContent=t.track+'°C';
  $('mgrGrip').textContent=t.wet>.48?'Very low':t.wet>.22||t.rubber<.25?'Low':t.rubber<.7?'Normal':'High';
@@ -174,12 +175,12 @@ function updateWeatherPanel(){
 function installManager(){
  let dataCard=$('inspect').closest('section'),stratCard=$('fields').closest('section'),timing=$('rows').closest('.timing'),settings=overlayTools;
  document.body.classList.add('manager');document.body.prepend(stage);stage.classList.add('raceScreen');
- makeDock('venueBug','<span class="trackStripe"></span><b>YAS MARINA</b><i></i><span>ABU DHABI GP</span>');
+ makeDock('venueBug','<span class="trackStripe"></span><b>'+circuit.short.toUpperCase()+'</b><i></i><span>'+circuit.name.toUpperCase()+' GP</span>');
  const tower=makeDock('mgrTower','<div class="towerHeader"><strong><i>///</i> PITWALL</strong><b id="mgrSession"></b></div><div id="lapRibbon"></div><div class="metricSwitch"><button id="metricPrev" aria-label="Previous timing metric">‹</button><b id="mgrMetric">INTERVAL</b><button id="metricNext" aria-label="Next timing metric">›</button></div>');
  tower.append(timing);
- const right=makeDock('mgrRight','<nav class="navTabs"><button data-pane="data" title="Timing and race control" aria-label="Timing and race control">'+interfaceIcon('timing')+'</button><button data-pane="race" class="active" title="Race view" aria-label="Race view">'+interfaceIcon('race')+'</button><button data-pane="strategy" title="Team strategy" aria-label="Team strategy">'+interfaceIcon('strategy')+'</button><button data-pane="options" title="Settings" aria-label="View settings">'+interfaceIcon('settings')+'</button></nav><div class="viewSlug">RACE VIEW</div><div class="weatherBox" title="Yas Marina weather"><div><b id="localTime"></b><span>'+interfaceIcon('weather')+' <strong id="ambientTemp"></strong></span></div><div><small>TRACK</small><b id="trackTemp"></b></div><div><small>SURFACE</small><b id="surfaceState"></b></div><div><small>FORECAST <span class="wxOpen" aria-hidden="true" style="display:inline">›</span></small><b id="weatherSource"></b></div><div><small>GRIP</small><b id="mgrGrip"></b></div></div><div id="raceStatus"></div>');
+ const right=makeDock('mgrRight','<nav class="navTabs"><button data-pane="data" title="Timing and race control" aria-label="Timing and race control">'+interfaceIcon('timing')+'</button><button data-pane="race" class="active" title="Race view" aria-label="Race view">'+interfaceIcon('race')+'</button><button data-pane="strategy" title="Team strategy" aria-label="Team strategy">'+interfaceIcon('strategy')+'</button><button data-pane="options" title="Settings" aria-label="View settings">'+interfaceIcon('settings')+'</button></nav><div class="viewSlug">RACE VIEW</div><div class="weatherBox" title="'+circuit.short+' weather"><div><b id="localTime"></b><span>'+interfaceIcon('weather')+' <strong id="ambientTemp"></strong></span></div><div><small>TRACK</small><b id="trackTemp"></b></div><div><small>SURFACE</small><b id="surfaceState"></b></div><div><small>FORECAST <span class="wxOpen" aria-hidden="true" style="display:inline">›</span></small><b id="weatherSource"></b></div><div><small>GRIP</small><b id="mgrGrip"></b></div></div><div id="raceStatus"></div>');
  right.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.pane==='race'){mgr.drawer=null;applyPanel()}else panel(b.dataset.pane)});
- const drawer=makeDock('mgrDrawer','<div class="drawerHead"><div><small>YAS MARINA &nbsp; / &nbsp; PADDOCK</small><h2 id="drawerHeading"></h2></div><button id="closePane" aria-label="Close panel">×</button></div><div id="page-strategy"></div><div id="page-data"></div><div id="page-options"></div>');
+ const drawer=makeDock('mgrDrawer','<div class="drawerHead"><div><small>'+circuit.short.toUpperCase()+' &nbsp; / &nbsp; PADDOCK</small><h2 id="drawerHeading"></h2></div><button id="closePane" aria-label="Close panel">×</button></div><div id="page-strategy"></div><div id="page-data"></div><div id="page-options"></div>');
  $('closePane').onclick=()=>{mgr.drawer=null;applyPanel()};$('page-strategy').append($('week'),stratCard);$('page-data').append(dataCard);
  $('page-options').append(settings,$('audio'),$('full'),$('credits'),$('reset'));
  const weather=document.createElement('section');weather.className='weatherControls';
@@ -203,7 +204,8 @@ $('full').textContent='Fullscreen';$('page-strategy').append($('sim'));
  for(const [i,name] of compounds.entries())$('redChoice').add(new Option(name,i));red.hidden=true;
  $('redFit').onclick=()=>{chooseRedTyres(+$('redChoice').value);persist();updatePanel()};
  const mapCredit=makeDock('groundCredit','<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>');mapCredit.hidden=true;
- const ready=makeDock('sessionBar','<div class="sessionInfo"><small>2026 SEASON &nbsp; / &nbsp; UAE</small><strong id="sessionName"></strong></div>');ready.append($('pickTop'));let setup=document.createElement('button');setup.textContent='Session setup';setup.onclick=()=>panel('strategy');ready.append(setup);
+ if(isMonaco)mapCredit.innerHTML='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
+ const ready=makeDock('sessionBar','<div class="sessionInfo"><small>2026 SEASON &nbsp; / &nbsp; '+circuit.code+'</small><strong id="sessionName"></strong></div>');ready.append($('pickTop'));let setup=document.createElement('button');setup.textContent='Session setup';setup.onclick=()=>panel('strategy');ready.append(setup);
  const yellow=document.createElement('aside');yellow.id='yellowNotice';yellow.hidden=true;yellow.setAttribute('role','alert');yellow.setAttribute('aria-live','assertive');
  yellow.innerHTML='<div class="flagStripe"></div><div class="flagHead"><span class="flagSignal" aria-hidden="true">⚑</span> RACE CONTROL<button id="dismissYellow" aria-label="Dismiss flag notification">×</button></div><strong id="yellowHeading"></strong><b id="yellowLocation"></b><p id="yellowMessage"></p>';stage.append(yellow);
  $('dismissYellow').onclick=()=>{dismissedYellow=displayedYellow;yellow.hidden=true};
@@ -224,7 +226,7 @@ function commandMenu(kind){
  for(let choice of options[kind]){let b=document.createElement('button');b.textContent=choice;b.className=s[key]===choice?'active':'';b.onclick=()=>{s[key]=choice;note(drivers[s.id].code+' · '+title.textContent+' / '+choice);pop.hidden=true;persist();render()};pop.append(b)}
 }
 function updateManager(field,c){
- $('groundCredit').hidden=replay||!['Helicopter','Hotel aerial','Circuit map','Finish line'].includes(camMode);
+ $('groundCredit').hidden=!isMonaco&&(replay||!['Helicopter','Hotel aerial','Circuit map','Finish line'].includes(camMode));
  const r=s.cars[s.id].recovery,bar=$('redService');bar.hidden=s.flag!=='Red'&&!s.formation;
  if(!bar.hidden){const change=s.flag==='Red'&&!!r&&!r.fitted; $('redActions').hidden=!change;
   if(bar.dataset.key!==String(s.stage)+'/'+s.flag+'/'+s.clearAt&&s.flag==='Red'){$('redChoice').value=r?.compound??s.cars[s.id].t;bar.dataset.key=String(s.stage)+'/'+s.flag+'/'+s.clearAt}
@@ -232,12 +234,12 @@ function updateManager(field,c){
   $('redMessage').textContent=s.formation?s.safety?.notice||'FORMATION LAP':(r?.fitted?compounds[s.cars[s.id].t]+' fitted':r?.compound!=null?compounds[r.compound]+' requested':r?.parked?'Pit lane hold':'Return to pit lane')+(s.clearAt?' · Restart in '+Math.max(0,Math.ceil(s.clearAt-s.elapsed))+'s':'');
  }
  updateYellowNotice();const aero=wingSpec(c.i>>1,c.i);$('engineMaker').textContent=powerUnitByTeam[c.i>>1]+' · 1.6L V6 turbo';$('wingMechanism').textContent=aero.name;
- $('wingTrialNote').textContent=aero.trial?'Practice development package. Race trim uses a conventional lift flap.':drivers[c.i].team+' · '+drivers[c.i].name;
+ $('wingTrialNote').textContent=isMonaco?'Straight Mode is disabled at Monaco. Both wings stay in high downforce trim.':aero.trial?'Practice development package. Race trim uses a conventional lift flap.':drivers[c.i].team+' · '+drivers[c.i].name;
  const mine=s.cars[s.id],me=drivers[s.id],pos=field.findIndex(x=>x.i===s.id)+1;
  $('mgrDriver').style.setProperty('--driverTeam',me.color);$('ownPosition').textContent=pos||'—';$('ownName').textContent=me.name.split(' ').slice(1).join(' ').toUpperCase();$('ownState').textContent=mine.damageType||posState(mine);
- const leader=field[0],rLap=Math.min(58,Math.max(1,Math.floor(leader.d/L)+1));
- $('mgrSession').textContent=['FP1','FP2','FP3','Q1','Q2','Q3','RACE'][s.stage];$('lapRibbon').textContent=isRace()?'LAP  '+rLap+' / 58':clock(Math.max(0,duration()-s.sessionTime))+'  /  '+sessions[s.stage].toUpperCase();
- $('raceStartLights').innerHTML=$('lights').innerHTML;$('mgrMetric').textContent=mgr.mode.toUpperCase();$('sessionName').textContent=sessions[s.stage]+'  ·  Yas Marina';$('sessionBar').hidden=s.status!=='ready';
+ const leader=field[0],rLap=Math.min(circuit.laps,Math.max(1,Math.floor(leader.d/L)+1));
+ $('mgrSession').textContent=['FP1','FP2','FP3','Q1','Q2','Q3','RACE'][s.stage];$('lapRibbon').textContent=isRace()?'LAP  '+rLap+' / '+circuit.laps:clock(Math.max(0,duration()-s.sessionTime))+'  /  '+sessions[s.stage].toUpperCase();
+ $('raceStartLights').innerHTML=$('lights').innerHTML;$('mgrMetric').textContent=mgr.mode.toUpperCase();$('sessionName').textContent=sessions[s.stage]+'  ·  '+circuit.short;$('sessionBar').hidden=s.status!=='ready';
  $('tyreHealth').textContent=compounds[mine.t][0]+'  '+Math.round((1-Math.max(...mine.wear))*100)+'%';$('tyreHealth').style.color=colors[mine.t];$('tyreHeat').textContent=Math.round(mine.temp.reduce((a,b)=>a+b)/4)+' °C';
  $('fuelLoad').textContent=mine.fuel.toFixed(1)+' kg';$('fuelRead').textContent=s.fuelMode;$('energyLoad').textContent=Math.round(mine.energy)+'%';$('energyRead').textContent=s.ersMode;
  $('pitRead').textContent=mine.box?'Box this lap':mine.service>0?'Servicing':isRace()?'Lap '+s.stop:'Run plan';

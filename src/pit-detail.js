@@ -1,4 +1,4 @@
-/* Yas Marina pit building. Distances within each module are in metres.
+/* Pit buildings. The 22 m Yas module is mirrored and compressed at Monaco.
    +u faces the pit lane, +v follows the direction of traffic. */
 const pitFinishes = [
   ['#1b2930','#00d2b6','#202b32'], ['#172444','#eb3640','#192441'],
@@ -67,8 +67,8 @@ function pitGraphics(team) {
     ctx.restore();
     badge(127,87,151);
     text(name,255,129,112,992,ink);
-    text('YAS MARINA',765,334,100,1200,'#f9fafb','center');
-    box('#00c4c7',0,375,1536,8);
+    text(isMonaco?'MONACO':'YAS MARINA',765,334,100,1200,'#f9fafb','center');
+    box(isMonaco?'#d7193d':'#00c4c7',0,375,1536,8);
     for (let n=0;n<2;n++) {
       const i=team*2+n,x=768*n;
       const surname=drivers[i].name.split(' ').pop().toUpperCase();
@@ -298,7 +298,7 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
   const tintedGlass=material(0x2e4954,{metalness:.54,roughness:.16,emissive:0x385269,emissiveIntensity:0,side:T.DoubleSide});
   const fabric=material(0xf3ede3,{roughness:.85,side:T.DoubleSide});
   const whiteLight=new T.MeshBasicMaterial({color:0xf6fbff,side:T.DoubleSide});
-  const ledPoints=[],ledIndices=[],glazing=[],glassIndices=[],sails=[],sailIndices=[];
+  const ledPoints=[],ledIndices=[],glazing=[],glassIndices=[],sails=[],sailIndices=[],roofJoints=[],jointIndices=[];
   const screens=[],staff={sit:[],stand:[]},badges=teams.map((_,i)=>pitBadge(i));
   const fixtures=[],serviceLights=[],airlines=teams.map(()=>[]);
   const rail=[],railIndex=[],windows=[],windowIndex=[];
@@ -311,13 +311,14 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
   const steel=0x8e9ba2,dark=0x1a222b,charcoal=0x303943,cream=0xdbdedb;
   const paintDesk=0x12212a;
   for(let j=0;j<garageOrder.length;j++){
-    const team=garageOrder[j],center=30+j*22;
+    const team=garageOrder[j],center=garageCentre(j);
     const [shell,accent,suit]=pitFinishes[team];
     const frame=pitRoad(center);
     const yaw=frame.yaw;
     const before=pitRoad(center-10),after=pitRoad(center+10);
     const slope=(after.y-before.y)/20;
-    const point=(u,h,v)=>local(frame.x,frame.z,yaw,u,h+frame.y+slope*v,v);
+    const mirror=-pitBoxSide;
+    const point=(u,h,v)=>local(frame.x,frame.z,yaw,mirror*u*garageScale,h+frame.y+slope*v*garageScale,v*garageScale);
     const [ctx,map]=pitCanvas(960,320);
     const desk={team,ctx,map,history:[[],[]],frame};
     screens.push(desk);
@@ -336,16 +337,17 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
       (monitor?displayUV:plateUV).push(left,bottom,right,bottom,right,top,left,top);
     }
     function part(shape,u,h,v,w,height,depth,color,angle=0,pitch=0,roll=0) {
-      const q=point(u,h,v);put(shape,color,q.x,q.y,q.z,w,height,depth,yaw+angle,pitch,roll);
+      const q=point(u,h,v);put(shape,color,q.x,q.y,q.z,w*garageScale,height,depth*garageScale,yaw+angle*mirror,pitch,roll*mirror);
     }
     const box=(...args)=>part('block',...args);
     const rod=(u,h,v,x,y,z,tint,r)=>beam(point(u,h,v),point(x,y,z),r,tint);
-    const panel=(u,h,v,w,size,rect,display)=>card(point(u,h,v),yaw+Math.PI/2,w,size,rect,display);
+    const panel=(u,h,v,w,size,rect,display)=>card(point(u,h,v),yaw+mirror*Math.PI/2,w*garageScale,size,rect,display);
     function bar(u,h,v,w,d) {
       quad(ledPoints,ledIndices,point(u-w/2,h,v-d/2),point(u-w/2,h,v+d/2),
         point(u+w/2,h,v+d/2),point(u+w/2,h,v-d/2));
     }
     function operator(pos,a,sitting,variant) {
+      if(!sitting&&isMonaco)a=2*yaw-a;
       const seated=sitting?'sit':'stand';
       staff[seated].push({pos,a,team});
       const skin=[0x9b6551,0xb77d61,0xcd9477,0x97634e][variant%4];
@@ -383,7 +385,7 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
     // A level deck over the gently rising pit spline. The shared floor is
     // flush with the adjoining apron, so tyres and their contact shadows meet.
     const corners=[point(-26.25,.078,-10.94),point(-26.25,.078,10.94),point(-10.2,.078,10.94),point(-10.2,.078,-10.94)];
-    surface(corners.flatMap(q=>[q.x,q.y,q.z]),[0,1,2,0,2,3],floorFinish,[0,1,0,0,1,0,1,1]);
+    surface(corners.flatMap(q=>[q.x,q.y,q.z]),isMonaco?[0,2,1,0,3,2]:[0,1,2,0,2,3],floorFinish,[0,1,0,0,1,0,1,1]);
     box(-18.3,-.25,0,16.32,.60,21.92,steel);
     box(-26.1,2.9,0,.29,5.8,22.2,charcoal);
     box(-18.35,5.42,0,16.5,.28,22.2,0x3b444a);
@@ -473,15 +475,15 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
       panel(-13.335,3.68,v,4.54,.66,code);
       bar(-13.46,3.294,v,.13,4.26);
       fixtures.push(point(-17.1,3.04,v));
-      serviceLights.push(point(-3.35,3.60,n?6.2:0));
+      serviceLights.push(point(isMonaco?-3.87:-3.35,3.60,n?6.2:0));
       // Pit stop marks sit directly on the pit spline. Avoid a plane spanning
       // the grade change near the last garages.
-      const station=center+n*6;
+      const station=stall(2*team+n);
       for(const v of [-1.96,1.45]){
-        const mark=pitRoad(station+v,-3);
+        const mark=pitRoad(station+v,boxLane);
         put('block',0xe8e7ca,mark.x,mark.y+.059,mark.z,2.1,.012,.07,mark.yaw);
         for(const side of [-1,1]){
-          const end=pitRoad(station+v,-3+side*.9);
+          const end=pitRoad(station+v,boxLane+side*.9);
           put('block',accent,end.x,end.y+.063,end.z,.079,.012,.48,end.yaw);
         }
       }
@@ -518,6 +520,68 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
       operator(point(-13.01,.101,v-sign*2.72),yaw-2.46*sign+1.57,false,j+n+1);
     }
 
+    if(isMonaco){
+      // The street paddock uses low modular hospitality boxes with two open
+      // viewing galleries. The opposite wall faces the start/finish straight.
+      const red=0xc8122e,ivory=0xf3f2ed;
+      box(-18.0,5.65,0,17.18,.53,22.7,ivory);
+      box(-17.85,7.26,0,11.68,2.88,22.23,0x2c424d);
+      box(-17.90,8.85,0,17.47,.37,22.62,ivory);
+      box(-17.90,8.97,0,16.21,.21,21.25,0xbcc2c4);
+      for(const edge of [-1,1]){
+        const window=-17.85+edge*5.86,deck=-17.85+edge*8.49;
+        for(let k=0;k<9;k++){
+          const a=-11+k*2.44,b=a+2.42;
+          quad(glazing,glassIndices,point(window,5.95,a),point(window,5.95,b),
+            point(window,8.63,b),point(window,8.63,a));
+          quad(rail,railIndex,point(deck,5.92,a),point(deck,5.92,b),
+            point(deck,7.03,b),point(deck,7.03,a));
+          box(window+edge*.04,7.28,a,.13,2.74,.09,ivory);
+          box(deck,6.51,a,.08,1.17,.07,steel);
+          if((k+j)%3){
+            for(const y of [6.69,8.32])quad(windows,windowIndex,
+              point(window+edge*.09,y,a+.14),point(window+edge*.09,y,b-.14),
+              point(window+edge*.09,y+.055,b-.14),point(window+edge*.09,y+.055,a+.14));
+          }
+        }
+        box(deck,7.06,0,.11,.09,22.41,steel);
+        box(deck,5.71,0,.31,.46,22.49,red);
+        box(deck,8.72,0,.45,.50,22.52,ivory);
+        box(deck,8.54,0,.48,.11,22.49,red);
+        for(const v of [-10.74,0,10.74])box(deck,7.31,v,.22,2.93,.20,ivory);
+        for(const v of [-8.55,-5.31,5.31,8.55]){
+          const q=point(deck-edge*.86,5.94,v+j%2*.46);
+          put('standing',[0xededeb,0x26344b,0x637e87,0xd5b090][(Math.abs(Math.round(v))+j)%4],
+            q.x,q.y,q.z,1,1,1,yaw-edge*Math.PI*.5+.14);
+        }
+      }
+      // A separate rear fascia and numbered doors keep the street-facing side
+      // legible when crossing the grid, without mirroring its lettering.
+      box(-26.39,2.69,0,.35,5.41,22.51,ivory);
+      for(const v of [-5.54,5.54]){
+        box(-26.61,2.0,v,.18,3.96,8.08,0x657174);
+        for(let i=0;i<9;i++)box(-26.724,.21+i*.436,v,.048,.053,8.09,steel);
+      }
+      box(-26.66,4.78,0,.28,1.36,22.51,red);
+      card(point(-26.83,4.78,0),yaw+Math.PI*.5,9.73,1.085,[0,0,1536,184]);
+      panel(-9.08,8.72,0,8.68,.54,[0,189,1536,194]);
+      for(const v of [-9.2,9.2]){
+        box(-17.91,9.33,v,3.71,.58,1.49,steel);
+        for(let i=0;i<4;i++)box(-19.16+.82*i,9.64,v,.51,.059,1.12,charcoal);
+      }
+      // Fill the narrow wedge between successive tangents of the curved lane.
+      if(j){
+        const prev=pitRoad(garageCentre(j-1));
+        const joint=(u,h,v)=>local(prev.x,prev.z,prev.yaw,-u*garageScale,prev.y+h,v*garageScale);
+        for(const u of [-26.1,-10.9]){
+          const p=point(u,2.66,-10.7),q=joint(u,2.66,10.7);
+          const len=Math.hypot(q.x-p.x,q.z-p.z);
+          put('block',ivory,(p.x+q.x)/2,(p.y+q.y)/2,(p.z+q.z)/2,.39,5.41,len+.1,Math.atan2(q.x-p.x,q.z-p.z));
+        }
+        quad(roofJoints,jointIndices,point(-26.25,8.94,-10.95),joint(-26.25,8.94,10.95),
+          joint(-9.54,8.94,10.95),point(-9.54,8.94,-10.95));
+      }
+    }else{
     // Upper hospitality suites, stepped viewing terrace and a tensile canopy.
     box(-16.03,5.91,0,21.15,.76,22.54,cream);
     box(-18.5,8.22,0,16.18,3.97,22.32,0x2c4958);
@@ -568,6 +632,7 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
       for(let k=0;k<9;k++)box(-19.25,12.29,z-4.7+k*1.17,.08,3.33,.088,0xafbfbe);
       for(let k=0;k<4;k++)box(-16.77+k*.82,10.89+k*.29,z,.86,.26+k*.58,10.37,0x9ca8aa);
     }
+    }
     // Car service boom mounted to the building with overhead air and signal feeds.
     for(const z of [-2.1,2.16,7.75]){
       box(-6.35,3.95,z,8.67,.21,.23,charcoal);
@@ -587,7 +652,7 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
       }
     }
     // Pit-wall island, with four seats, live displays and intercom panels.
-    const tower=road(center,-12.2),a=tower.yaw;
+    const tower=pitWallFrame(center),a=tower.yaw;
     const wall=(u,h,v)=>local(tower.x,tower.z,a,u,tower.y+h,v);
     function deskPart(u,h,v,w,height,depth,col,shape='block') {
       const q=wall(u,h,v);put(shape,col,q.x,q.y,q.z,w,height,depth,a);
@@ -631,6 +696,7 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
     surface(displays,displayIndex,lcd,displayUV);
   }
 
+  if(!isMonaco){
   // Winners' balcony at the finish end of the pit building. All column bases
   // are behind the working lane. The projecting deck has 5.6 m clear beneath.
   {
@@ -733,9 +799,11 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
       put('block',0x8e999f,p.x,p.y+y,p.z,.038,.036,8.02,p.yaw);
   }
   surface(face,faceIx,material(0xffffff,{map:wrap,roughness:.64,emissive:0xffffff,emissiveMap:wrap,emissiveIntensity:.16,side:T.DoubleSide}),texCoords);
+  }
   surface(ledPoints,ledIndices,whiteLight);
   surface(glazing,glassIndices,tintedGlass);
-  surface(sails,sailIndices,fabric);
+  if(sails.length)surface(sails,sailIndices,fabric);
+  if(roofJoints.length)surface(roofJoints,jointIndices,fabric);
   surface(rail,railIndex,balustrade);
   surface(windows,windowIndex,suiteLamp);
   const workerMaterials=badges.map((map,i)=>{
@@ -776,7 +844,8 @@ function makePitComplex({scene,cam,put,beam,material,local,surface,suiteLamp,peo
       const {x,z}=screen.frame;
       if((cam.position.x-x)**2+(cam.position.z-z)**2<75**2)updatePitScreen(screen);
     }
-    if(Math.abs(cam.position.x+35)>60||cam.position.z<-55||cam.position.z>330) {
+    if(isMonaco?cam.position.x<85||cam.position.x>240||cam.position.z<110||cam.position.z>365
+      :Math.abs(cam.position.x+35)>60||cam.position.z<-55||cam.position.z>330) {
       for(const spot of spots)spot.intensity=0;
       return;
     }

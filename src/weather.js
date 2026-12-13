@@ -1,15 +1,16 @@
-const weekendMinutes = [810,1020,2310,2520,2546,2566,3900];
-const weatherSessions = [11429,11430,11431,11432,11432,11432,11436];
+const weekendMinutes = circuit.minutes;
+const weatherSessions = circuit.sessions;
+const stationWeather = circuit.weather();
 const weatherModes = [
  ['weekend','Race weekend'], ['random','Random'],
  ['shower','Passing shower'], ['storm','Heavy rain']
 ];
-const weatherEpoch = Date.UTC(2026,11,3,20);
-const weatherCacheKey = 'yas26-weather-observations-2';
+const weatherEpoch = circuit.epoch;
+const weatherCacheKey = circuit.id+'26-weather-observations-2';
 let weatherExtra = {};
 try { weatherExtra = JSON.parse(localStorage.getItem(weatherCacheKey) || '{}') || {} } catch {}
 
-// Observation columns: GST minute, air °C, asphalt °C, rain flag, km/h,
+// Observation columns: local minute, air °C, asphalt °C, rain flag, km/h,
 // bearing from north, relative humidity and pressure in hPa.
 function weatherColumns(samples,t){
  let lo=0,hi=samples.length-1;
@@ -33,10 +34,10 @@ function surfaceName(wet){return wet>.70?'Standing water':wet>.45?'Wet':wet>.08?
 function windName(degrees){
  return ['N','NE','E','SE','S','SW','W','NW'][Math.round(degrees/45)%8];
 }
-// The local x axis points 9.5° west of true north in the georeferenced scene.
+// Monaco uses east and south for X and Z. Yas uses a rotated survey grid.
 // Information panels report wind FROM a compass bearing; motion uses its inverse.
 function weatherVector(bearing,speed){
- const angle=(bearing+9.5)*Math.PI/180;
+ const angle=(bearing+(isMonaco?-90:9.5))*Math.PI/180;
  return {x:-Math.cos(angle)*speed,z:-Math.sin(angle)*speed};
 }
 
@@ -48,11 +49,12 @@ function weatherAtmosphere(t){
  const elapsed=t-weekendMinutes[s.stage];
  const seed=s.weatherSeed||1;
  const mode=s.weatherMode;
- let [air,rain,cloud,wind]=weatherColumns(weekendWeather.hourly,t);
- let heading=291,humidity=clamp(62-(air-25)*3+cloud*.13,34,95),pressure=1014;
+ let [air,rain,cloud,wind]=weatherColumns(stationWeather.hourly,t);
+ const normalTemp=isMonaco?21:25;
+ let heading=291,humidity=clamp(62-(air-normalTemp)*3+cloud*.13,34,95),pressure=1014;
  let track,source='Local forecast',showers=[];
  if(mode==='weekend'){
-  const id=weatherSessions[s.stage],obs=weatherExtra[id]||weekendWeather.obs[id];
+  const id=weatherSessions[s.stage],obs=weatherExtra[id]||stationWeather.obs[id];
   if(obs?.length&&t>=obs[0][0]-1&&t<=obs[obs.length-1][0]+2){
    let flag;
    [air,track,flag,wind,heading,humidity,pressure]=weatherColumns(obs,t);
@@ -103,8 +105,8 @@ function weatherAtmosphere(t){
    wind+=cover*5;
   }
   pressure-=Math.max(0,cloud-64)*.08;
-  air=24.7+3.6*Math.cos((hour-14)*Math.PI/12)+2.6*drift(184)-cloud*.039;
-  humidity=clamp(43+cloud*.46-(air-25)*2.1,34,98);
+  air=normalTemp-.3+3.6*Math.cos((hour-14)*Math.PI/12)+2.6*drift(184)-cloud*.039;
+  humidity=clamp(43+cloud*.46-(air-normalTemp)*2.1,34,98);
   if(mode==='shower')heading=281+(drift(30)-.5)*18;
  }
  if(track==null)track=air+1.8+13.5*Math.max(0,Math.cos((hour-13.5)*Math.PI/14))*(1-cloud*.0081);
@@ -138,7 +140,7 @@ function weatherStep(t,previous){
  let rain=0,wet=0,peak=0;
  for(let i=0;i<weatherSections;i++){
   const site=weatherSites[i];
-  rainfall[i]=weatherRainAt(air,site.x,site.z);
+  rainfall[i]=site.covered?0:weatherRainAt(air,site.x,site.z);
   const input=rainfall[i]/60;
   const oldLine=previous?.line[i]||0,oldEdge=previous?.edge[i]||0;
   const drain=site.drain;
@@ -165,7 +167,9 @@ function raceWeather(){
  if(!weatherSites){
   weatherSites=Array.from({length:weatherSections},(_,i)=>{
    const d=i*L/weatherSections,p=road(d);
-   return {x:p.x,z:p.z,sector:sector(d),drain:.085+.045*Math.sin(d*.007)**2+.065*Math.abs(p.y)};
+   // Absolute elevation does not drain a hill. Use its local grade instead.
+   const factor=isMonaco?Math.min(1,Math.abs(road(d+10).y-road(d-10).y)*.5):Math.abs(p.y);
+   return {x:p.x,z:p.z,sector:sector(d),covered:shelteredSection('track',d),drain:.085+.045*Math.sin(d*.007)**2+.065*factor};
   });
  }
  if(!weatherTimeline||weatherTimeline.stage!==stage||weatherTimeline.mode!==mode||weatherTimeline.seed!==seed){
@@ -196,15 +200,13 @@ function weatherAtDistance(values,d){
 }
 function localWetness(car){
  const w=weatherNow||raceWeather();
- if(!w.hasWater)return 0;
- if(car.road!=='track'){
-  const station=mod(car.d,L);
-  return car.road==='garage'||(station>389&&station<455)?0:filmWetness(weatherAtDistance(w.edge,car.d));
- }
+ if(!w.hasWater||shelteredSection(car.road,mod(car.d,L)))return 0;
+ if(car.road!=='track')return filmWetness(weatherAtDistance(w.edge,car.d));
  const off=tunnelSmooth(1.05,3.3,Math.abs(car.lane-raceLane(car.d,0)));
  return filmWetness(mix(weatherAtDistance(w.line,car.d),weatherAtDistance(w.edge,car.d),off));
 }
 function weatherSpeedChange(car,d,straight){
+ if(shelteredSection(car.road,d))return 0;
  const w=weatherNow||raceWeather();
  const tangent=tangents[Math.floor(d*samples/L)%samples];
  const tail=tangent.x*w.vector.x+tangent.z*w.vector.z;

@@ -4,13 +4,17 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
-const context = vm.createContext({
-  THREE: require('./src/three.js'), assert, console,
-  localStorage: {getItem: () => null, setItem() {}}
-});
-const sources = ['path', 'teams', 'weather-data', 'weather', 'engine'].map(name =>
+const sources = ['path', 'monaco-route', 'circuits', 'teams', 'weather-data', 'monaco-weather', 'weather', 'engine', 'monaco-runoff', 'recovery-access', 'incident-replay'].map(name =>
   fs.readFileSync(path.join(__dirname, 'src', name + '.js'), 'utf8'));
-vm.runInContext(sources.join('\n'), context);
+
+function testCircuit(id) {
+  assert(['monaco', 'yas'].includes(id), 'Unknown circuit '+id);
+  console.log('Testing',id);
+  const context = vm.createContext({
+    THREE: require('./src/three.js'), assert, console, location:{search:'?circuit='+id},
+    localStorage: {getItem: () => null, setItem() {}}
+  });
+  vm.runInContext(sources.join('\n'), context);
 vm.runInContext(`
 let seed = 67;
 Math.random = () => ((seed = Math.imul(seed,1664525) + 1013904223) >>> 0) / 2**32;
@@ -42,7 +46,85 @@ function drive(label, steps, dt){
   }
   console.log('OK',label);
 }
-assert.equal(Object.values(weekendWeather.obs).flat().length,478);
+assert.equal(Object.values(stationWeather.obs).flat().length,isMonaco?531:478);
+assert.equal(L, isMonaco?3337:5281);
+assert.equal(turns.length,isMonaco?19:16);
+assert.equal(shelteredSection('track',1640),isMonaco);
+assert.equal(shelteredSection('pit',425),!isMonaco);
+// Positive local X points from a seated engineer to the timing screens.
+for(let j=0;j<11;j++){
+  const d=garageCentre(j),desk=pitWallFrame(d),garage=pitRoad(d,pitBoxSide*garageScale*18);
+  const lateral=(garage.x-desk.x)*Math.cos(desk.yaw)-(garage.z-desk.z)*Math.sin(desk.yaw);
+  assert(lateral < -2.56,'garage behind the engineers at team '+j);
+  if(isMonaco){
+    const middle=localGarage(desk,-.8,0),base=pitRoad(d,-5.95);
+    assert(Math.hypot(middle.x-base.x,middle.z-base.z)<1e-6,'platform moved');
+  }
+}
+if(isMonaco){
+  for(const [d,v,turn] of [[178,167,1],[1074,155,5],[2066,134,10],[2690,153,15]]){
+    reset();
+    const c=s.cars[2];
+    Object.assign(c,{d:L+d,v,lane:raceLane(d,c.i)});
+    incident('failure',c);
+    assert.equal(c.runoff.path.turn,turn);
+    s.elapsed+=c.runoff.seconds+.01;
+    const p=pose(c),stop=monacoRoute.exits.find(r=>r.turn===turn).stop;
+    assert(Math.hypot(p.x-stop[0],p.z-stop[1])<.01,'missed escape road');
+    s.elapsed+=19;
+    assert(roadsideLift(c).lift>0);
+    const plan=recoveryPlan(c);
+    assert.equal(plan.gate.turn,turn);
+    s.elapsed=c.runoff.at+c.runoff.seconds+plan.end-.03;
+    const load=pose(c),g=plan.gate;
+    assert((load.x-g.x)*g.nx+(load.z-g.z)*g.nz>2,'car must be beyond gate before removal');
+    s.elapsed+=.1;
+    assert(clearedFromTrack(c));
+  }
+}
+{
+  const oldSeed=seed;
+  reset(0);
+  const before=JSON.stringify(s);
+  for(const kind of ['axle','wing','failure']){
+    const clip=sampleIncident(kind),event=clip.damage[0];
+    assert.equal(JSON.stringify(s),before,'demo must preserve the weekend');
+    assert.equal(clip.frames.length,91);
+    assert.equal(replayEnd({demo:kind,clip}),clip.at+clip.length);
+    assert.equal(event.broken?.kind??'failure',kind);
+    if(event.runoff){
+      const plan=recoveryPlan(event);
+      assert(clip.length>=event.runoff.seconds+plan.end+2.59,'gate must close');
+      assert.equal(replayStageLabel(clip,clip.at+clip.length),'CAR REMOVED');
+    }
+    if(event.broken){
+      const part=event.broken;
+      assert(part.arrival>3&&part.clearAt>part.arrival);
+      assert(clip.length>=part.clearAt+1.49);
+    }
+  }
+  for(const kind of ['wing','endplate']){
+    reset(6,1);
+    const c=s.cars[0];
+    Object.assign(c,{d:L+pitStart-148,v:148,lane:-.75,damage:.008});
+    s.elapsed=100;
+    incident(kind,c);
+    assert(c.box&&c.broken.side===-1);
+    assert.equal(s.flag,'Yellow');
+    assert(s.until>=s.elapsed+c.broken.clearAt);
+    for(let i=0;i<2200&&!c.stops;i++)advance(.05);
+    assert(c.serviceLength>7.2&&c.stops===1);
+    assert.equal(c.broken,null);
+    assert(Math.abs(c.damage-.008)<1e-8,'unrelated floor damage remains');
+    assert.equal(s.clips[0].damage[0].broken.kind,kind,'repair cannot change old replay');
+  }
+  console.log('OK',recoveryGates().length,'service gates, damage, repairs and replay');
+  seed=oldSeed;
+}
+for(const d of [pitStart,pitEnd]){
+  const p=road(d,d===pitStart?entryLane:mergeLane),q=pitRoad(d);
+  assert(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.001,'pit and track must meet');
+}
 assert.equal(weatherColumns([[0,22,30,0,5,354],[10,22,30,0,5,6]],5)[4],0);
 for(let stage=0;stage<7;stage++){
   reset(stage,22,'shower');
@@ -73,7 +155,7 @@ drive('three abreast into T6 and T7',600,1/60);
 reset(6,2);
 s.elapsed=13;
 Object.assign(s.cars[0],{d:L+pitEnd-25,v:95,lane:0,road:'pit',served:true});
-Object.assign(s.cars[1],{d:2*L+pitEnd-53,v:250,lane:5.35});
+Object.assign(s.cars[1],{d:2*L+pitEnd-53,v:250,lane:mergeLane});
 drive('pit exit with a lapping car',200,1/60);
 reset();
 s.elapsed=80;
@@ -86,6 +168,28 @@ for(const c of s.cars) Object.assign(c,{d:3*L+turns[4]-c.i*11,v:130,lane:c.i%2?2
 callFlag('Red',26,s.cars[1]);
 drive('red flag and restart',6300,.08);
 assert.equal(s.flag,'Green');
+// A neutralised field should reach road speed on a clear straight without
+// leaving the first car behind, slow for tight corners, then restart.
+reset();
+s.elapsed=200;
+const straightStart=isMonaco?1480:1870;
+for(const c of s.cars)Object.assign(c,{d:2*L+straightStart-c.i*14,v:140,lane:0});
+callFlag('Safety car',190,s.cars[2]);
+Object.assign(s.safety,{phase:'queue',d:2*L+straightStart+16,speed:137});
+let fastFor=0,largestGap=0;
+for(let i=0;i<6000&&s.flag==='Safety car';i++){
+ advance(.1);
+ if(s.safety.phase!=='queue')continue;
+ if(s.safety.speed>=149.99)fastFor+=.1;
+ largestGap=Math.max(largestGap,mod(s.safety.d-order()[0].d,L));
+}
+assert(fastFor>=10,'safety car did not reach straight-line pace');
+assert(largestGap<30,'leader lost touch with safety car');
+assert.equal(s.flag,'Green');
+assert.equal(safetyPace({v:0},60,170),0);
+assert.equal(safetyCruise(straightStart+150,true),150);
+if(isMonaco)assert(safetyCruise(turns[5])<55);
+console.log('OK safety car pace and restart',fastFor.toFixed(1)+'s at 150+ km/h',largestGap.toFixed(1)+'m peak lead');
 seed=13;
 for(const mode of ['weekend','random','shower','storm']){
   reset(6,22,mode);
@@ -106,7 +210,7 @@ for(let phase=0;phase<7;phase++){
   assert.equal(result.length,[22,22,22,22,16,10,22][phase]);
   if(phase===5) assert.equal(new Set(s.grid).size,22);
   if(isRace()){
-    assert.equal(result[0].completed,58);
+    assert.equal(result[0].completed,isMonaco?78:58);
     assert(s.cars.some(c=>c.stops>0));
   }else{
     assert(s.sessionTime>=duration());
@@ -118,3 +222,5 @@ for(let phase=0;phase<7;phase++){
   console.log('OK',sessions[phase],clock(s.elapsed),lapTime(result[0].best));
 }
 `, context);
+}
+for(const id of process.argv.length>2?process.argv.slice(2):['monaco','yas']) testCircuit(id);

@@ -247,3 +247,107 @@ body.manager{--raceRed:#fa343c;--line:#b7c4d12e;--ice:#abb6c4;--title:900 1em Ar
  .manager #mgrDriver .commandCells :is(em,small){display:none}
  .manager .raceScreen #splitCard,.manager .raceScreen.driverEye #splitCard{bottom:85px}
 }
+/* Both the weekend and the in-session settings use the same two tabs. */
+.manager[data-circuit=monaco] #weekend:before{background-image:url(monaco.jpg)}
+.manager[data-circuit=monaco] #weekend:after{background:linear-gradient(90deg,#020713d9,#0510226e 34%,transparent 72%),linear-gradient(0deg,#040914f9,#040a16eb 10%,transparent 40%,transparent 68%,#07122066)}
+.circuitPicker{display:flex;flex-wrap:nowrap;border-radius:8px;padding:4px;border:1px solid #ffffff32;gap:3px;background:#090e19bb;backdrop-filter:blur(16px);box-shadow:0 4px 12px #07090b24}
+#weekend .circuitPicker button,.manager #mgrDrawer .circuitPicker button{
+ padding:0 20px;border:1px solid transparent;border-radius:5px;backdrop-filter:none;
+ background:none;font:600 16px Barlow,sans-serif;height:35px;width:auto;gap:10px;
+ white-space:nowrap;color:#e5e8ee;display:flex;align-items:center;justify-content:center
+}
+#weekend .circuitPicker button:hover,.manager #mgrDrawer .circuitPicker button:hover{background:#4352647a}
+#weekend .circuitPicker button[aria-pressed=true],.manager #mgrDrawer .circuitPicker button[aria-pressed=true]{background:#f8f9fb;color:#111823;cursor:default}
+.circuitPicker i{width:21px;height:13px;flex-shrink:0;border-radius:2px;box-shadow:0 0 0 1px #9dafc34f;background:linear-gradient(90deg,#e72639 25%,transparent 25%),linear-gradient(#00985a 33.33%,#fff 33.33% 66.66%,#181a1d 66.66%)}
+.manager[data-circuit=monaco] .meetLocation i,.circuitPicker [data-circuit=monaco] i{background:linear-gradient(#dc173a 50%,#fff 50%)}
+#mgrDrawer .circuitChoice{margin:0 0 16px;padding:14px;background:#1d2736;border-radius:5px;color:#c5cfdc}
+.circuitChoice .circuitPicker{margin:9px 0;background:#0d1421}
+.manager #mgrDrawer .circuitPicker button{flex:1;padding:0 10px}
+.circuitChoice p{font-size:14px;margin:0;color:#cad3dd}
+.manager #venueBug[role=button]{cursor:pointer}
+.manager #venueBug[role=button]:hover{border-color:#ffffff70}
+.manager[data-circuit=monaco] #groundCredit{bottom:2px;right:var(--edge);font-size:10px}
+.manager[data-circuit=monaco] .raceScreen #tvCorner{font-size:9.5px}
+@media(max-width:850px){
+ #weekend .circuitPicker button{height:29px;padding:0 13px;font-size:14px;gap:7px}
+}
+@media(max-width:700px){
+ .meetTop{flex-wrap:wrap;row-gap:2vh}
+ .meetTop .circuitPicker{order:3;width:100%}
+ #weekend .circuitPicker button{flex:1}
+ #weekend .meetBody{padding-top:3.6vh}
+ #weekend .meetStats{padding-bottom:5vh}
+ .manager[data-circuit=monaco] #weekend:after{background:linear-gradient(0deg,#040914 29%,#04132613 57%,#05102570),linear-gradient(90deg,#030e1f95,transparent)}
+ .manager[data-circuit=monaco] #groundCredit{bottom:233px;font-size:9px}
+ .manager[data-circuit=monaco] .clean #groundCredit{bottom:2px}
+}
+@media(max-height:510px) and (min-width:515px){
+ .meetTop .circuitPicker{order:0;width:auto}
+ #weekend .circuitPicker button{padding:0 7px;font-size:13px;gap:5px}
+ #weekend .meetBody{padding:1vh 0;--controls:335px;width:fit-content;flex:none}
+ #weekend .meetLocation{font-size:11px}
+ #weekend .meetBody h1{font-size:8vh;margin:6px 0}
+ #weekend .meetStats{padding:0;margin-bottom:9px}
+ #weekend #meetSeat{height:49px}
+ #weekend .meetActions{margin-top:6px}
+ #weekend .meetFoot ol{margin:3px 0}
+ #weekend .meetFootTitle{display:none}
+ .manager[data-circuit=monaco] #groundCredit{bottom:96px}
+}
+@media(max-width:355px){
+ .manager #mgrDrawer .circuitPicker button{padding:0;font-size:13px;gap:6px}
+}
+#weekend #explore{position:absolute;right:var(--pageX);bottom:calc(var(--pageY) + clamp(120px,15vh,215px));padding:9px 14px;gap:10px;font:600 16px Barlow,sans-serif;background:#101726d9;border-color:#f1f4ff5f}
+#weekend #explore:hover{background:#263346;border-color:#fff}
+#weekend #explore svg:first-child{width:58px;height:30px;stroke-width:12}
+#weekend #explore circle{stroke:#fb3f46;fill:#fb3f46}
+#weekend #explore svg:last-child{width:15px;height:15px}
+#trackTour{position:absolute;inset:0;z-index:5;pointer-events:none}
+#trackTour #tourBack,#trackTour .tourBar{position:absolute;display:flex;align-items:center;pointer-events:auto;background:#0e1623e6;border:1px solid #ffffff42;box-shadow:0 6px 24px #05091635;border-radius:8px;backdrop-filter:blur(14px)}
+#trackTour #tourBack{top:var(--edge);left:var(--edge);font:600 16px Barlow,sans-serif;color:white;padding:12px 15px;gap:9px}
+#trackTour .tourBar{left:50%;bottom:clamp(20px,4vh,56px);transform:translateX(-50%);height:65px;gap:4px;padding:5px}
+#trackTour .tourBar button{font:600 15px Barlow,sans-serif;display:flex;align-items:center;justify-content:center;gap:9px;background:transparent;padding:9px;color:#fff;min-width:40px;min-height:42px;border:0}
+#trackTour .tourBar #tourFree{margin-left:5px;padding:10px 14px;background:#293245}
+#trackTour .tourBar #tourFree[aria-pressed=true]{background:#df3239}
+#trackTour #tourBack:hover,#trackTour .tourBar button:hover,#trackTour .tourBar #tourFree:hover{background:#40516a}
+#trackTour label{display:grid;gap:1px;min-width:180px}
+#trackTour small{color:#aab9cb;text-transform:uppercase;font:600 10px Barlow,sans-serif;letter-spacing:.11em;padding-left:4px}
+#trackTour #tourCamera{padding:0;font:600 18px Barlow,sans-serif;border:0;background:#141c29;color:white}
+.manager .raceScreen.touring #flightHelp:not([hidden]){display:block!important;bottom:calc(clamp(20px,4vh,56px) + 73px)}
+.manager .raceScreen.touring :is(#cleanView,#sessionBar){display:none!important}
+@media(max-width:700px) and (min-height:511px){
+ #weekend #explore{position:relative;right:auto;bottom:auto;margin-bottom:9px;align-self:flex-end;gap:8px;font-size:14px;padding:7px 10px}
+ #weekend #explore svg:first-child{width:46px;height:24px}
+}
+@media(max-height:510px){
+ #weekend #explore{bottom:calc(var(--pageY) + 58px);font-size:14px;padding:7px 8px;gap:6px}
+ #weekend #explore svg:first-child{width:38px;height:22px}
+ #trackTour .tourBar{height:50px}
+}
+@media(max-width:480px){
+ #trackTour .tourBar{width:calc(100% - 12px);justify-content:center;gap:1px}
+ #trackTour label{min-width:130px;flex:1}
+ #trackTour #tourCamera{font-size:15px}
+ #trackTour small{font-size:9px}
+ #trackTour .tourBar #tourFree svg{display:none}
+ #trackTour .tourBar #tourFree{font-size:13px;padding:8px;margin-left:1px}
+ #trackTour .tourBar button{padding:6px;min-width:34px}
+}
+
+#trackTour #tourIncident{position:absolute;right:var(--edge);top:var(--edge);display:flex;align-items:center;gap:10px;pointer-events:auto;padding:12px 16px;border:1px solid #ffffff42;border-radius:8px;background:#0e1623ed;color:#fff;font:600 16px Barlow,sans-serif;box-shadow:0 6px 24px #05091635}
+#trackTour #tourIncident:before{content:"";border-left:9px solid #ff633a;border-top:6px solid transparent;border-bottom:6px solid transparent}
+#trackTour #tourIncident:hover{background:#263346}
+#replayControls .replayStrip button[hidden]{display:none}
+#replayControls .replayStrip{max-width:870px;margin:auto;bottom:25px;align-items:center;border:1px solid #ffffff4d;border-radius:9px;background:#0d1524eb}
+#replayControls .replayTitle{border-radius:4px 9px 9px 4px;top:21px;left:20px;padding:12px 17px;background:#0d1524ec}
+#replayControls .replayTitle small{letter-spacing:1px;font:700 10px Barlow,sans-serif}
+#replayControls .replayTitle strong{font:700 22px Barlow,sans-serif}
+#replayControls .replayStrip button{white-space:nowrap;background:#303c4f;color:#fff;border:0;font:600 15px Barlow,sans-serif;border-radius:5px;padding:9px 14px}
+#replayControls .replayStrip button:hover{background:#435269}
+@media(max-width:620px){
+ #replayControls .replayStrip{display:grid;grid-template-columns:auto 1fr auto auto;gap:5px}
+ #clipScrub{width:100%;grid-area:1/1/2/4}
+ #clipClock{grid-area:1/4}
+ #replayControls .replayStrip button{padding:8px;font-size:13px}
+ #trackTour #tourIncident,#trackTour #tourBack{font-size:14px;padding:10px 9px}
+}
