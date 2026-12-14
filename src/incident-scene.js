@@ -158,7 +158,7 @@ function createIncidentScene({T,scene,models,people}){
   if(!live&&subject&&subject.age>.74&&(!plan||subject.age<2.24||s.elapsed>r.at+r.seconds+plan.end)){
    const {point,part,roadPoint,carrier}=subject;
    const az=roadPoint.yaw;
-   const off=part.side,near=subject.age<part.arrival-2;
+   const off=Math.sign(part.pickup.runoff.edge),near=subject.age<part.arrival-2;
    const height=near?.62:1.52,distance=near?1.67:3.9;
    const anchor=near?point:place(roadPoint);
    if(carrier)anchor.lerp(carrier,tunnelSmooth(part.arrival+1.28,part.arrival+2.4,subject.age));

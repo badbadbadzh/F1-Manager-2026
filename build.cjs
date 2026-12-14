@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const scripts = [
+  'device.js',
   'assets.js',
   'paint.js',
   'car-mesh.js',
@@ -13,6 +14,7 @@ const scripts = [
   'venue-ground.js',
   'weather-data.js',
   'monaco-weather.js',
+  'shanghai-weather.js',
   'weather.js',
   'weather-fx.js',
   'people-art.js',
@@ -50,6 +52,7 @@ const scripts = [
   'monaco-quays.js',
   'monaco-trackside.js',
   'monaco-venue.js',
+  'shanghai-venue.js',
   'world.js',
   'incident-replay.js',
   'broadcast.js',
@@ -86,7 +89,7 @@ const fontLicense = ['archivoblack', 'barlowsemicondensed'].map(name =>
 // Classic script blocks share bindings and expose real milestones during download.
 const script = text => '<script>\n' + text + '\n</script>\n';
 const boot = readSource('loading.html') + script(
-  ['path.js', 'monaco-route.js', 'circuits.js', 'loading.js'].map(readSource).join('\n')
+  ['path.js', 'monaco-route.js', 'shanghai-route.js', 'circuits.js', 'loading.js'].map(readSource).join('\n')
 );
 const checkpoints = new Map([
   ['assets.js', 'Loading cars and liveries'],

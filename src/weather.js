@@ -3,7 +3,7 @@ const weatherSessions = circuit.sessions;
 const stationWeather = circuit.weather();
 const weatherModes = [
  ['weekend','Race weekend'], ['random','Random'],
- ['shower','Passing shower'], ['storm','Heavy rain']
+ ['clear','Clear skies'], ['shower','Passing shower'], ['storm','Heavy rain']
 ];
 const weatherEpoch = circuit.epoch;
 const weatherCacheKey = circuit.id+'26-weather-observations-2';
@@ -37,11 +37,38 @@ function windName(degrees){
 // Monaco uses east and south for X and Z. Yas uses a rotated survey grid.
 // Information panels report wind FROM a compass bearing; motion uses its inverse.
 function weatherVector(bearing,speed){
- const angle=(bearing+(isMonaco?-90:9.5))*Math.PI/180;
+ const angle=(bearing+(isMonaco?-90:isShanghai?-167.7:9.5))*Math.PI/180;
  return {x:-Math.cos(angle)*speed,z:-Math.sin(angle)*speed};
 }
 
 const weatherSections=36;
+const rainThreshold=.08;
+const rainDetected=rainfall=>rainfall.some(rate=>rate>rainThreshold);
+function applyConditions(w){
+ s.weatherWet=w.wet;s.weatherTrack=w.track;
+ const disabled=w.raining;
+ if(disabled===s.rainLock)return;
+ const changed=s.rainLock!=null;
+ s.rainLock=disabled;
+ if(disabled){
+  for(const c of s.cars){c.zone=0;c.aeroTravel=0}
+ }
+ if(!isMonaco&&(changed||disabled)){
+  s.aeroNoticeUntil=s.elapsed+5.5;
+  note(disabled?'Rain detected. Active aero disabled for all cars.':'Rain has stopped. Active aero available in eligible zones.')
+ }
+}
+function weatherOutlook(){
+ const frames=forecastWeather(),current=frames[0];
+ const i=frames.findIndex(w=>w.raining!==current.raining);
+ const now=current.raining?(current.rain>=7?'Heavy rain':'Rain'):current.cloud>=62?'Cloudy':current.cloud>28?'Partly cloudy':'Clear';
+ const minutes=i>0?Math.ceil(i/2):null;
+ const sector=i>0&&!current.raining?weatherSites[frames[i].rainfall.findIndex(rate=>rate>rainThreshold)].sector+1:null;
+ const change=current.raining?'Stops':'Rain';
+ const short=minutes?change+' in '+minutes+'m':current.raining?current.rain.toFixed(1)+' mm/h':'Dry next 20m';
+ const sentence=minutes?(current.raining?'Rain expected to stop in '+minutes+' min.':'Rain expected in '+minutes+' min, first in S'+sector+'.'):(current.raining?'Rain continuing for at least 20 min.':'No rain expected for 20 min.');
+ return {now,short,sentence,minutes,sector}
+}
 const weatherTicksPerMinute=10;
 let weatherSites,weatherTimeline,weatherNow;
 function weatherAtmosphere(t){
@@ -50,7 +77,7 @@ function weatherAtmosphere(t){
  const seed=s.weatherSeed||1;
  const mode=s.weatherMode;
  let [air,rain,cloud,wind]=weatherColumns(stationWeather.hourly,t);
- const normalTemp=isMonaco?21:25;
+ const normalTemp=isShanghai?14:isMonaco?21:25;
  let heading=291,humidity=clamp(62-(air-normalTemp)*3+cloud*.13,34,95),pressure=1014;
  let track,source='Local forecast',showers=[];
  if(mode==='weekend'){
@@ -78,13 +105,17 @@ function weatherAtmosphere(t){
   cloud=15+64*drift(95);
   rain=0;
   source='Generated weekend';
-  if(mode==='shower'){
+  if(mode==='clear'){
+   cloud=2+4*drift(95);
+   wind=5+10*drift(47);
+   source='Clear skies';
+  }else if(mode==='shower'){
    // Short Q sessions still have a wet/dry crossover before the flag.
    const short=s.stage>=3&&s.stage<=5;
    showers.push({age:elapsed-(short?4.6:7.8),span:short?4.6:6.4,peak:short?11.2:10.1,bearing:281});
    source='Passing shower';
   }else if(mode==='storm'){
-   rain=7.7+3.4*drift(118);
+   rain=10.5+4.1*drift(118);
    cloud=98;
    wind+=10;
    source='Heavy rain';
@@ -101,6 +132,8 @@ function weatherAtmosphere(t){
   }
   for(const cell of showers){
    const cover=1-tunnelSmooth(.4,1.52,Math.abs(cell.age)/cell.span);
+   const bank=tunnelSmooth(-2.5,-1.25,cell.age/cell.span)*(1-tunnelSmooth(-1.2,-.6,cell.age/cell.span));
+   cloud=mix(cloud,Math.max(cloud,82),bank);
    cloud=mix(cloud,97,cover);
    wind+=cover*5;
   }
@@ -158,7 +191,7 @@ function weatherStep(t,previous){
  const track=air.track-(air.source==='Circuit observation'?0:wet*3);
  const gust=air.wind*(1.20+.10*Math.sin(t*1.9)+.09*Math.sin(t*.57));
  const vector=weatherVector(air.heading,gust);
- return {...air,track,rain,hasWater,wet,peak,gust,vector,t,time:weatherTime(t),surface:surfaceName(wet),line,edge,rainfall};
+ return {...air,track,rain,raining:rainDetected(rainfall),hasWater,wet,peak,gust,vector,t,time:weatherTime(t),surface:surfaceName(wet),line,edge,rainfall};
 }
 function filmWetness(mm){return clamp(mm/.74,0,1)}
 function raceWeather(){
@@ -168,7 +201,7 @@ function raceWeather(){
   weatherSites=Array.from({length:weatherSections},(_,i)=>{
    const d=i*L/weatherSections,p=road(d);
    // Absolute elevation does not drain a hill. Use its local grade instead.
-   const factor=isMonaco?Math.min(1,Math.abs(road(d+10).y-road(d-10).y)*.5):Math.abs(p.y);
+   const factor=isMonaco||isShanghai?Math.min(1,Math.abs(road(d+10).y-road(d-10).y)*.5):Math.abs(p.y);
    return {x:p.x,z:p.z,sector:sector(d),covered:shelteredSection('track',d),drain:.085+.045*Math.sin(d*.007)**2+.065*factor};
   });
  }
@@ -234,7 +267,7 @@ async function refreshObservations(stageId){
 }
 function applyGridWeather(){
  const w=raceWeather();
- s.weatherWet=w.wet;s.weatherTrack=w.track;
+ applyConditions(w);
  if(s.status!=='ready')return;
  // Offer sensible starting tyres after a weather change. Players may still
  // override this in session setup. Never refit a moving car.

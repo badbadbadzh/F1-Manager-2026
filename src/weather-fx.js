@@ -27,7 +27,61 @@ function weatherTexture(T){
  return texture;
 }
 
-function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}){
+// Reflected buildings and cars projected into the local tangent plane of the
+// road. Re-use the last world-space projection between low resolution updates.
+function roadReflection({T,scene,renderer,asphalt,pitSurface}){
+ const matrix=new T.Matrix4(),enabled={value:0},image={value:null};
+ const uniforms={wetMatrix:{value:matrix},wetView:image,wetMirror:enabled};
+ const eye=new T.PerspectiveCamera(),direction=new T.Vector3(),n=new T.Vector3();
+ const plane=new T.Plane(),clip=new T.Vector4(),q=new T.Vector4();
+ let target,stamp=0,last;
+ function update(cam,w,ground,grade){
+  if(portable||!w.hasWater||!cam.isPerspectiveCamera||cam.position.y-ground>13||cam.position.y-ground<.18||
+     ['Garage','Helmet detail','Pit wall','Free camera','Main grandstand'].includes(camMode)){
+   enabled.value=0;return
+  }
+  const now=performance.now();
+  if(enabled.value&&last===camMode&&now-stamp<62)return;
+  last=camMode;stamp=now;
+  if(!target)target=new T.WebGLRenderTarget(512,288,{depthBuffer:true});
+  n.set(-grade.x,1,-grade.z).normalize();
+  plane.setFromNormalAndCoplanarPoint(n,grade.point);
+  const height=plane.distanceToPoint(cam.position);
+  if(height<.13){enabled.value=0;return}
+  eye.position.copy(cam.position).addScaledVector(n,-2*height);
+  eye.up.set(0,1,0).applyQuaternion(cam.quaternion).reflect(n);
+  cam.getWorldDirection(direction).reflect(n);
+  eye.lookAt(direction.add(eye.position));eye.updateMatrixWorld();
+  eye.near=.08;eye.far=460;eye.aspect=cam.aspect;
+  eye.fov=Math.min(115,cam.fov*1.19);eye.updateProjectionMatrix();
+  plane.applyMatrix4(eye.matrixWorldInverse);
+  clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
+  const e=eye.projectionMatrix.elements;
+  q.set((Math.sign(clip.x)+e[8])/e[0],(Math.sign(clip.y)+e[9])/e[5],-1,(1+e[10])/e[14]);
+  clip.multiplyScalar(2/clip.dot(q));
+  e[2]=clip.x;e[6]=clip.y;e[10]=clip.z+.9999;e[14]=clip.w;
+  eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+  matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
+  const previous=renderer.getRenderTarget(),refresh=renderer.shadowMap.needsUpdate;
+  const hidden=scene.children.filter(o=>o.visible&&(o.material===asphalt||o.material===pitSurface||o.isSprite||o.isPoints||o.isLineSegments||o.renderOrder>=900));
+  try{
+   for(const obj of hidden)obj.visible=false;
+   renderer.shadowMap.needsUpdate=false;
+   image.value=null;
+   renderer.setRenderTarget(target);renderer.render(scene,eye);
+   image.value=target.texture;enabled.value=1;
+  }finally{
+   renderer.setRenderTarget(previous);renderer.shadowMap.needsUpdate=refresh;
+   for(const obj of hidden)obj.visible=true
+  }
+ }
+ return {uniforms,update}
+}
+
+
+function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation,renderer}){
+ const reflection=roadReflection({T,scene,renderer,asphalt,pitSurface});
+ const rainNight={value:0};
  const texture=weatherTexture(T);
  const windUV=new T.Vector2(),time={value:0};
  const clouds=sky.material;
@@ -61,13 +115,13 @@ function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}
  lapWater.needsUpdate=true;
  // Blend around each portal to avoid a hard seam in the asphalt.
  const [inlet,outlet]=isMonaco?monacoRoute.tunnel:[389,455];
- const shelter=isMonaco?
+ const shelter=isShanghai?'0.':isMonaco?
   `(1.-pitPaving)*smoothstep(${inlet-4}.,${inlet}.,paving.w)*(1.-smoothstep(${outlet}.,${outlet+4}.,paving.w))`:
   'pitPaving*smoothstep(377.,391.,pitDistance)*(1.-smoothstep(452.,465.,pitDistance))';
  for(const mat of [asphalt,pitSurface]){
   mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,{
-    pitPaving:{value:mat===pitSurface?1:0},aggregate:{value:mineral},
+    ...reflection.uniforms,rainNight,pitPaving:{value:mat===pitSurface?1:0},aggregate:{value:mineral},
     wetStrip:{value:lapWater},wetPatches:{value:texture},rainTime:time
    });
    shader.vertexShader=shader.vertexShader
@@ -76,7 +130,8 @@ function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}
    shader.fragmentShader=shader.fragmentShader
     .replace('#include <common>',`#include <common>
      uniform sampler2D aggregate,wetStrip,wetPatches;
-     uniform float pitPaving,rainTime;
+     uniform float pitPaving,rainTime,rainNight,wetMirror;
+     uniform mat4 wetMatrix; uniform sampler2D wetView;
      varying vec4 paving;`)
     .replace('#include <map_fragment>',`#include <map_fragment>
      float aggregateTone=texture2D(aggregate,paving.xy*.73).r-.435;
@@ -106,24 +161,69 @@ function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}
       float corridor=smoothstep(.99,3.13,lateral+patchNoise*.55-.25);
       float amount=mix(wet.r,wet.g,max(corridor,pitPaving))*(1.-shelter);
       float wake=exp(-pow(abs(lateral-.78)*4.5,2.))*(1.-pitPaving);
-      wetFilm=clamp(amount*(.98+patchNoise*.5-.21*wake),0.,1.);
-      pools=smoothstep(.68,.90,wetFilm*.73+patchNoise*.51+coarse*.5)*wetFilm;
+      wetFilm=clamp(amount*(.71+patchNoise*.47-.36*wake-.13*rubberBand),0.,1.);
+      float micro=texture2D(wetPatches,paving.xy*.22).r;
+      pools=smoothstep(.65,.81,wetFilm*.38+patchNoise*.48+micro*.22+coarse*.46+gutter*.05)*wetFilm;
       diffuseColor.rgb*=mix(1.,.44,wetFilm);
       diffuseColor.rgb*=mix(1.,.57,pools);
      }`)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
      roughnessFactor-=.09*rubberBand*(1.-pitPaving);
-     roughnessFactor=mix(roughnessFactor,.31,wetFilm);
-     roughnessFactor=mix(roughnessFactor,.105,pools);`)
+     roughnessFactor=mix(roughnessFactor,.44,wetFilm);
+     roughnessFactor=mix(roughnessFactor,.23,pools);`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-     if(pools>.01 && wet.a>.01){
-      vec2 ripple=texture2D(aggregate,paving.xy*.121+vec2(.021,-.06)*rainTime).rg-.44;
-      normal=normalize(normal+vec3(ripple,0.)*wet.a*pools*.092);
-     }`);
+     vec2 waveSlope=vec2(0.);
+     float circles=0.;
+     if(wetFilm>.01){
+      vec2 flow=texture2D(wetPatches,paving.xy*.34+vec2(.012,-.018)*rainTime).rg-.48;
+      waveSlope=flow*.022+vec2(coarse,aggregateTone)*.038;
+      if(wet.a>.005 && length(vViewPosition)<34.){
+       vec2 grid=paving.xy*3.4;
+       vec2 id=floor(grid);
+       vec3 seed=fract(id.xyx*vec3(.1031,.1030,.0973));
+       seed+=dot(seed,seed.yzx+33.33);
+       seed=fract((seed.xxy+seed.yzz)*seed.zyx);
+       float life=fract(2.7*rainTime+seed.x);
+       vec2 disp=fract(grid)-.5+(seed.yz-.5)*.47;
+       float r=length(disp);
+       float edge=abs(r-life*.34);
+       float ring=(1.-smoothstep(.012,.056,edge))*(1.-life)*wet.a;
+       ring*=1.-smoothstep(.017,.061,footprint);
+       waveSlope+=disp*ring*.18;
+       circles=ring*(.19+.81*pools);
+      }
+      normal=normalize(normal+vec3(waveSlope*1.8,0.)*wetFilm);
+     }`)
+    .replace('#include <opaque_fragment>',`
+     if(wetFilm>.01){
+      vec3 pos=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
+      float viewFade=1.-smoothstep(25.,116.,length(vViewPosition));
+      float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+      float glassiness=clamp(.04+.40*grazing+.4*pools,0.,.84);
+      vec3 horizon=mix(vec3(.045,.087,.15),vec3(.21,.28,.36),1.-rainNight);
+      vec3 reflected=horizon*(.47+grazing*.58+waveSlope.x*4.);
+      if(wetMirror>.5 && viewFade>0.){
+       vec4 projected=wetMatrix*vec4(pos,1.);
+       vec2 coords=.5+.5*projected.xy/max(.01,projected.w);
+       vec2 edge=min(coords,1.-coords);
+       float ready=smoothstep(0.,.11,min(edge.x,edge.y))*viewFade;
+       coords+=waveSlope*vec2(.51,1.16)*(1.1-.53*pools);
+       vec2 blur=vec2(.0009,.008-.006*pools);
+       vec3 bounce=.5*texture2D(wetView,coords).rgb;
+       bounce+=.25*(texture2D(wetView,coords+blur).rgb+texture2D(wetView,coords-blur).rgb);
+       reflected=mix(reflected,bounce*vec3(.76,.86,.96),ready);
+      }
+      vec3 damp=outgoingLight*.65+diffuseColor.rgb*.22;
+      outgoingLight=mix(outgoingLight,mix(damp,reflected,glassiness),wetFilm);
+      outgoingLight+=vec3(.23,.29,.35)*circles*(1.-rainNight*.72);
+     }
+     #include <opaque_fragment>`);
+
+
   };
  }
  // A raindrop streak is a short exposure of a falling particle, carried by wind.
- const count=1250,lines=new Float32Array(count*6),geometry=new T.BufferGeometry();
+ const count=portable?1140:3200,lines=new Float32Array(count*6),geometry=new T.BufferGeometry();
  const origin=Array.from({length:count},(_,i)=>[weatherRandom(20,i),weatherRandom(48,i),weatherRandom(95,i)]);
  geometry.setAttribute('position',new T.BufferAttribute(lines,3).setUsage(T.DynamicDrawUsage));
  const drops=new T.LineSegments(geometry,new T.LineBasicMaterial({color:0xcee0ef,transparent:true,opacity:.29,depthWrite:false}));
@@ -145,6 +245,14 @@ function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}
    }
    lastWeather=w;
   }
+  rainNight.value=tunnelSmooth(circuit.sunset-.03,circuit.sunset+.75,sessionHour());
+  const car=s.cars[focus],pt=displayPose(car),ground=pt.y+elevation(pt.x,pt.z)+.043;
+  if(w.hasWater&&!portable&&car.road!=='garage'){
+   const station=mod(car.d,L),path=car.road==='pit'?pitRoad:road;
+   const a=path(station-3,car.lane),b=path(station+3,car.lane);
+   const slope=(b.y+elevation(b.x,b.z)-a.y-elevation(a.x,a.z))/Math.max(.01,(b.x-a.x)**2+(b.z-a.z)**2);
+   reflection.update(camera,w,ground,{x:slope*(b.x-a.x),z:slope*(b.z-a.z),point:new T.Vector3(pt.x,ground,pt.z)})
+  }else reflection.uniforms.wetMirror.value=0;
   const dt=clamp(s.elapsed-lastTime,0,2);
   lastTime=s.elapsed;time.value=s.elapsed;
   const wx=w.vector.x/3.6,wz=w.vector.z/3.6;
@@ -161,15 +269,15 @@ function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}
   if(!drops.visible)return;
   const intensity=clamp(rain/10,.03,1);
   const active=Math.round(count*intensity**.70);
-  drops.material.opacity=.15+.19*intensity;
+  drops.material.opacity=.18+.22*intensity;
   drops.position.copy(camera.position);
   geometry.setDrawRange(0,active*2);
   const onboard=['Helmet','Cockpit','Chase','Airbox onboard','Rear wing'].includes(camMode);
   const v=onboard?viewed.v/3.6:0;
   const vx=wx-Math.sin(viewed.bodyYaw||0)*v,vz=wz-Math.cos(viewed.bodyYaw||0)*v;
   for(let i=0;i<active;i++){
-   const [a,b,c]=origin[i],j=i*6,span=21+11*b;
-   const exposure=(.017+.012*a)/(1+v*.036);
+   const [a,b,c]=origin[i],j=i*6,span=14+14*b;
+   const exposure=(.019+.014*a)/(1+v*.036);
    const x=mod((a-.5)*span+windOffset.x-camera.position.x,span)-span/2;
    const z=mod((c-.5)*span+windOffset.y-camera.position.z,span)-span/2;
    const fall=7.8+3.9*b;
@@ -182,7 +290,7 @@ function makeWeatherFX({T,scene,sky,mapCam,asphalt,pitSurface,mineral,elevation}
 }
 
 function makeTyreSpray(T,scene,noise,elevation){
- const capacity=22*24;
+ const capacity=22*52;
  const positions=new Float32Array(capacity*3),sprayInfo=new Float32Array(capacity*3);
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));
@@ -228,16 +336,18 @@ function makeTyreSpray(T,scene,noise,elevation){
    if(distance>420**2)continue;
    const speed=tunnelSmooth(40,245,car.v),sin=Math.sin(p.yaw),cos=Math.cos(p.yaw);
    const base=p.y+elevation(p.x,p.z);
-   const total=distance<120**2?24:10;
+   const total=distance<120**2?(portable?32:52):14;
    for(let j=0;j<total;j++){
-    const phase=mod(s.elapsed*(1.8+.7*speed)+(j>>1)*2/total+car.i*.13,1);
-    const aft=2+phase*(5+21*speed),side=(j%2?1:-1)*(.74+phase*1.45);
+    const phase=mod(s.elapsed*(1.3+.67*speed)+(j>>1)*2/total+car.i*.13,1);
+    const mist=j>=total*.57;
+    const aft=1.7+phase*(mist?3.8+4*speed:6+19*speed);
+    const side=(j%2?1:-1)*(.74+phase*(mist?1.02:1.69));
     const offset=count++*3;
     positions[offset]=p.x-sin*aft+cos*side+w.vector.x*.043*phase;
-    positions[offset+1]=base+.26+phase*(.5+1.2*speed);
+    positions[offset+1]=base+.21+phase*(mist?.2+.13*speed:.66+1.4*speed);
     positions[offset+2]=p.z-cos*aft-sin*side+w.vector.z*.043*phase;
-    sprayInfo[offset]=.7+phase*(3+4.5*speed);
-    sprayInfo[offset+1]=film*(1-phase)**.8*(.09+.53*speed);
+    sprayInfo[offset]=mist?.32+phase*(1.35+speed):.8+phase*(3+5.5*speed);
+    sprayInfo[offset+1]=film*(1-phase)**.8*(.18+.86*speed)*(mist?1.24:1);
     sprayInfo[offset+2]=car.i*.33+j*.075+phase*.15;
    }
   }

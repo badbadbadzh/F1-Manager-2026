@@ -166,7 +166,7 @@ function buildMonacoCity({T,V,scene,put,beam,local,material,surface,blocked,grou
  };
  // A district and a material share a draw call, even for unrelated buildings.
  function push(mat,points,ix,shade,uv,occlusion=false){
-  const key=mat.id+'/'+Math.floor((points[0].x+840)/2400)+'/'+Math.floor((points[0].z+1080)/2120);
+  const key=mat.id+'/'+Math.floor((points[0].x+840)/(portable?710:2400))+'/'+Math.floor((points[0].z+1080)/(portable?710:2120));
   if(!groups.has(key))groups.set(key,{mat,v:[],i:[],c:[],uv:[]});
   const batch=groups.get(key),n=batch.v.length/3,col=color(shade);
   for(let j=0;j<points.length;j++){
@@ -361,7 +361,7 @@ function buildMonacoCity({T,V,scene,put,beam,local,material,surface,blocked,grou
   const top=Math.max(high+2,plinth+(height||nominal*(kind===5?4.35:3.19)));
   const storeys=nominal+Math.max(0,Math.round((plinth-base)/3.6));
   const levelH=(top-base)/storeys;
-  const near=dist<90,close=dist<42;
+  const near=dist<(portable?42:90),close=dist<(portable?24:42);
   const modern=storeys>=7||kind===2||kind===4||kind===3;
   const [style,tint]=seaFront.get(id)??[kind===5?4:modern?[2,3,6,7,2,3,6,2,4,7,3][key%11]:[0,1,8,0,6,1,8,4][key%8],
     modern?towers[key%towers.length]:oldStucco[key%oldStucco.length]];
@@ -541,7 +541,7 @@ function addMonacoHills({T,V,scene,material,surface,bounds,mineral}){
  const coast=0x988e75,slope=0x546c54,forest=0x465d46,cliff=0x9d9b89;
  function strip(x0,z0,x1,z1){
   const vertices=[],indices=[],colors=[];
-  const cols=Math.ceil((x1-x0)/40),rows=Math.ceil((z1-z0)/40);
+  const cols=Math.ceil((x1-x0)/(portable?80:40)),rows=Math.ceil((z1-z0)/(portable?80:40));
   const sample=(x,z)=>monacoTerrain(x,z)-1;
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
    const x=x0+(x1-x0)*i/cols,z=z0+(z1-z0)*j/rows;
@@ -584,7 +584,7 @@ function monacoStreetAtlas(T,groundMesh,bounds,plans,mineral){
  if(!groundMesh)return;
  const {west,east,north,south}=bounds;
  const atlas=document.createElement('canvas');
- atlas.width=atlas.height=2048;
+ atlas.width=atlas.height=portable?1024:2048;
  const g=atlas.getContext('2d');
  g.setTransform(atlas.width/(east-west),0,0,atlas.height/(south-north),0,0);
  g.translate(-west,-north);

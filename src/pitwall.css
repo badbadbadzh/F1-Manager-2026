@@ -351,3 +351,41 @@ body.manager{--raceRed:#fa343c;--line:#b7c4d12e;--ice:#abb6c4;--title:900 1em Ar
  #replayControls .replayStrip button{padding:8px;font-size:13px}
  #trackTour #tourIncident,#trackTour #tourBack{font-size:14px;padding:10px 9px}
 }
+
+.manager[data-circuit=shanghai] #weekend:before{background-image:url(shanghai.jpg);background-position:63% center}
+.manager[data-circuit=shanghai] #weekend:after{background:linear-gradient(90deg,#040811ed,transparent 64%),linear-gradient(0deg,#040813fa,#050a16e0 10%,transparent 38%,transparent 75%,#050a1694)}
+.manager .deviceLabel{font-size:13px;color:#c6d7ed}
+:root:is([data-device=phone],[data-device=tablet]) .manager #stage :is(div,section,button,aside){backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(max-width:700px) and (orientation:portrait){
+ .manager[data-circuit=shanghai] #weekend:before{background-size:auto 76%;background-position:71% 19%}
+ .manager[data-circuit=shanghai] #weekend:after{background:linear-gradient(0deg,#040914 27%,#04132613 54%,#05102590),linear-gradient(90deg,#030e1f90,transparent)}
+}
+@media(max-width:390px),(max-width:810px) and (orientation:landscape){
+ #weekend .circuitPicker button,.manager #mgrDrawer .circuitPicker button{padding:0 5px;font-size:12px;gap:4px;min-width:0}
+ .circuitPicker i{width:17px;height:11px}
+}
+
+.manager #wxModes{display:flex;align-items:center;gap:8px;padding:12px;background:#131924}
+.manager #wxModes button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:43px;background:#1b2432;border:1px solid #394659;border-radius:5px;font:600 15px 'Barlow Semi Condensed',sans-serif;color:#e5edf7}
+.manager #wxModes svg{width:20px;height:20px;fill:none;stroke:#ffcd55;stroke-width:1.8;stroke-linecap:round}
+.manager #wxModes [data-mode=storm] svg{stroke:#61b4ff}
+.manager #wxModes button[aria-pressed=true]{background:#47381d;border-color:#ffca4b;color:#ffe8a6}
+.manager #wxModes [data-mode=storm][aria-pressed=true]{background:#18395c;border-color:#63baff;color:#c7eaff}
+
+.manager #wxModes button{padding:0 5px;gap:6px;font-size:14px;white-space:nowrap}
+.manager #wxModes [data-mode=random] svg{stroke:#81e6c1}
+.manager #wxModes [data-mode=random][aria-pressed=true]{background:#154034;border-color:#5fdbba;color:#c7ffea}
+.manager #wxBrief{padding:0 14px 12px;font:500 14px/1.32 Barlow,sans-serif;color:#dceaff;background:#131924}
+.manager .weatherBox .wxWarning{color:#83d6ff}
+.manager #aeroWeather{position:absolute;pointer-events:none;top:calc(var(--edge) + 48px);left:50%;transform:translateX(-50%);z-index:7;padding:7px 13px;background:#0b1b31e8;color:#9ad9ff;font:700 12px/1.2 Barlow,sans-serif;letter-spacing:.055em;border:1px solid #56b5f999;box-shadow:0 3px 15px #03061840;border-radius:4px;text-align:center}
+.manager #aeroWeather.restored{background:#0e322aef;border-color:#49e1a6;color:#87ffcf}
+.manager #aeroWeather.emphasis{font-size:15px;padding:11px 17px}
+.manager #splitCard #aeroState.rainLock{color:#9edcff;background:#193b5b}
+.raceScreen:is(.clean,.preSession,.touring) #aeroWeather{display:none!important}
+@media(max-width:850px){
+ .manager #aeroWeather,.manager #aeroWeather.emphasis{top:var(--edge);max-width:29vw;font-size:10px;letter-spacing:0;padding:6px}
+ .manager #wxModes{padding:8px;gap:5px}
+ .manager #wxModes button{font-size:13px;gap:4px}
+ .manager #wxModes svg{width:16px}
+}
+@media(max-width:490px){.manager #aeroWeather,.manager #aeroWeather.emphasis{top:36%;max-width:none;white-space:nowrap}}

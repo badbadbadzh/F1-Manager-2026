@@ -82,14 +82,14 @@ function cockpitControls({wheel,material,solid,tube}){
   const speed=Math.round(car.v),{rpm,gear}=engineNumbers(car);
   const lit=Math.round(clamp((rpm-9620)/3060,0,1)*15),energy=Math.round(car.energy||0);
   const lap=Math.max(1,1+Math.floor(car.d/L)),fuel=(car.fuel||0).toFixed(1);
-  const stamp=[car.i,speed,gear,lit,car.zone,energy,lap,car.t,fuel,s.flag,car.road].join('|');
+  const stamp=[car.i,speed,gear,lit,car.zone,s.rainLock,energy,lap,car.t,fuel,s.flag,car.road].join('|');
   if(last===stamp)return;last=stamp;
   lamps.forEach((m,i)=>m.color.setHex(i>=lit?0x30353d:i<5?0x48fa72:i<10?0xff2d38:0x4cb6ff));
   ctx.fillStyle='#070d12';ctx.fillRect(0,0,512,256);
   function lcd(x,y,val,sz,c='#f3f5f1'){
    ctx.fillStyle=c;ctx.textAlign='center';ctx.font='bold '+sz+'px Arial';ctx.fillText(val,x,y)
   }
-  const strip=car.road==='pit'?'PIT LIMIT':s.flag==='Green'?(car.zone?'STRAIGHT  '+car.zone:'CORNER'):s.flag.toUpperCase();
+  const strip=car.road==='pit'?'PIT LIMIT':s.flag==='Green'?(s.rainLock?'RAIN / OFF':car.zone?'STRAIGHT  '+car.zone:'CORNER'):s.flag.toUpperCase();
   const col=s.flag==='Red'?'#ff4c44':s.flag!=='Green'?'#ffd63e':car.zone?'#46ffaa':'#b8cbe1';
   ctx.fillStyle='#283344';ctx.fillRect(0,0,512,44);
   lcd(72,33,'L '+lap,30);lcd(256,33,strip,29,col);lcd(440,33,drivers[car.i].code,30);

@@ -22,12 +22,12 @@ const pitBoot=(()=>{
  // Use the selected circuit's centreline. Fit its long axis to the diagram.
  root.dataset.venue=circuit.id;
  byId('loadVenue').textContent=circuit.venue;
- byId('loadName').append(circuit.name,document.createElement('br'),'Grand Prix');
+ byId('loadName').append(circuit.title||circuit.name,document.createElement('br'),'Grand Prix');
  for(const [num,label] of [[(circuit.length/1000).toFixed(3),'km'],[circuit.turns,'turns'],[circuit.laps,'laps']]){
   const span=document.createElement('span'),bold=document.createElement('b');
   bold.textContent=num;span.append(bold,label);byId('loadData').append(span)
  }
- const angle=(isMonaco?36:-12)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+ const angle=(isShanghai?77.7:isMonaco?36:-12)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
  const line=circuit.route.centreline.map(([x,z])=>[x*cos-z*sin,z*cos+x*sin]);
  const xs=line.map(p=>p[0]),ys=line.map(p=>p[1]);
  const left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;

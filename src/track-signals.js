@@ -32,7 +32,7 @@ function rearSignals(T,scene){
    if(!model.visible||c.road==='garage'||model.position.distanceToSquared(camera.position)>150*150)continue;
    const delta=toLens.subVectors(camera.position,model.position);
    if(delta.x*Math.sin(model.rotation.y)+delta.z*Math.cos(model.rotation.y)>-2.4)continue;
-   const reduced=c.road==='pit'||s.flag==='Safety car'||s.flag==='Red'||c.t>=3||c.out;
+   const reduced=s.rainLock||c.road==='pit'||s.flag==='Safety car'||s.flag==='Red'||c.t>=3||c.out;
    const harvest=c.brake>.18||(c.i===s.id&&s.ersMode==='Harvest')||c.throttle<.14;
    const phase=(s.elapsed+c.i*.071)%1.08;
    const lit=reduced?phase%.54<.32:harvest?phase<.16||phase>.26&&phase<.42||phase>.52&&phase<.68:

@@ -47,6 +47,12 @@ function installForecast(){
  pane.id='page-weather';
  pane.hidden=true;
  pane.innerHTML=`
+  <div id="wxModes" role="group" aria-label="Choose weather">
+   <button type="button" data-mode="clear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Clear skies</button>
+   <button type="button" data-mode="storm"><svg viewBox="0 0 24 24"><path d="M5 14a4 4 0 0 1-1-8A7 7 0 0 1 17 7a4 4 0 0 1 2 7H5ZM8 17l-2 4m7-4-2 4m7-4-2 4"/></svg>Heavy rain</button>
+   <button type="button" data-mode="random" title="Select random weather or tap again for a new forecast"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c5 0 7-12 12-12h3m-3-3 3 3-3 3"/></svg>Random</button>
+  </div>
+  <div id="wxBrief" aria-live="polite"></div>
   <div class="wxHeader"><strong id="wxTime"></strong><span id="wxAdvice"></span></div>
   <div class="wxMain">
    <div class="wxPlot">
@@ -64,6 +70,17 @@ function installForecast(){
    <div class="wxFooter"><small id="wxSource"></small><button id="wxSettings">Weather settings</button></div>
   </div>`;
  $('mgrDrawer').append(pane);
+ $('wxModes').onclick=e=>{
+  const choice=e.target.closest('button[data-mode]');
+  if(!choice)return;
+  if(s.weatherMode===choice.dataset.mode){
+   if(s.weatherMode==='random')$('weatherRoll').click();
+   return
+  }
+  $('forecastOffset').value=0;
+  const input=$('weatherMode');input.value=choice.dataset.mode;
+  input.dispatchEvent(new Event('change',{bubbles:true}))
+ };
  $('wxSettings').onclick=()=>panel('options');
  $('forecastOffset').oninput=()=>updateForecast(raceWeather());
  $('wxTabs').onclick=event=>{
@@ -156,11 +173,30 @@ function updateForecast(current){
  $('wxClimate').innerHTML=values.map(([label,value])=>'<div><small>'+label+'</small><b>'+value+'</b></div>').join('');
  $('wxSource').textContent=w.source+' · '+Math.round(w.cloud)+'% cloud cover';
 }
+let wxLastSample,wxBrief;
 function updateWeatherPanel(){
  const t=tempModel();
  $('surfaceState').textContent=t.wet>.7?'Very wet':t.surface;
- $('weatherSource').textContent=t.rain>.08?t.rain.toFixed(1)+' mm/h':windName(t.heading)+' '+Math.round(t.wind)+' km/h';
+ const sample=raceWeather();
+ if(sample!==wxLastSample){
+  wxBrief=weatherOutlook();wxLastSample=sample;
+  $('weatherSource').textContent=wxBrief.short;
+  $('wxBrief').textContent=wxBrief.now+' now. '+wxBrief.sentence;
+  $('weatherSource').classList.toggle('wxWarning',!!wxBrief.sector);
+  $('weatherSource').title=$('wxBrief').textContent;
+ }
+ const alert=$('aeroWeather');
+ const notice=!isMonaco&&s.elapsed<s.aeroNoticeUntil;
+ const hide=(!notice&&!s.rainLock)||fresh()||s.status==='finished'||!!replay||s.flag==='Red'||!!s.formation;
+ alert.hidden=hide;
+ if(!hide){
+  alert.classList.toggle('restored',!s.rainLock);
+  alert.classList.toggle('emphasis',notice);
+  const message=s.rainLock?'RAIN  /  ACTIVE AERO DISABLED':'RAIN ENDED  /  ACTIVE AERO AVAILABLE';
+  if(alert.textContent!==message)alert.textContent=message
+ }
  $('weatherMode').value=s.weatherMode;
+ for(const button of $('wxModes').children){const active=String(button.dataset.mode===s.weatherMode);if(button.getAttribute('aria-pressed')!==active)button.setAttribute('aria-pressed',active)}
  $('weatherRoll').hidden=s.weatherMode!=='random';
  $('weatherRefresh').hidden=s.weatherMode!=='weekend';
  const day=circuit.dates[Math.floor(circuit.minutes[s.stage]/1440)];
@@ -175,9 +211,11 @@ function updateWeatherPanel(){
 function installManager(){
  let dataCard=$('inspect').closest('section'),stratCard=$('fields').closest('section'),timing=$('rows').closest('.timing'),settings=overlayTools;
  document.body.classList.add('manager');document.body.prepend(stage);stage.classList.add('raceScreen');
- makeDock('venueBug','<span class="trackStripe"></span><b>'+circuit.short.toUpperCase()+'</b><i></i><span>'+circuit.name.toUpperCase()+' GP</span>');
+ makeDock('venueBug','<span class="trackStripe"></span><b>'+circuit.short.toUpperCase()+'</b><i></i><span>'+(circuit.title||circuit.name).toUpperCase()+' GP</span>');
  const tower=makeDock('mgrTower','<div class="towerHeader"><strong><i>///</i> PITWALL</strong><b id="mgrSession"></b></div><div id="lapRibbon"></div><div class="metricSwitch"><button id="metricPrev" aria-label="Previous timing metric">‹</button><b id="mgrMetric">INTERVAL</b><button id="metricNext" aria-label="Next timing metric">›</button></div>');
  tower.append(timing);
+ const aeroWeather=makeDock('aeroWeather','');
+ aeroWeather.setAttribute('role','status');aeroWeather.hidden=true;
  const right=makeDock('mgrRight','<nav class="navTabs"><button data-pane="data" title="Timing and race control" aria-label="Timing and race control">'+interfaceIcon('timing')+'</button><button data-pane="race" class="active" title="Race view" aria-label="Race view">'+interfaceIcon('race')+'</button><button data-pane="strategy" title="Team strategy" aria-label="Team strategy">'+interfaceIcon('strategy')+'</button><button data-pane="options" title="Settings" aria-label="View settings">'+interfaceIcon('settings')+'</button></nav><div class="viewSlug">RACE VIEW</div><div class="weatherBox" title="'+circuit.short+' weather"><div><b id="localTime"></b><span>'+interfaceIcon('weather')+' <strong id="ambientTemp"></strong></span></div><div><small>TRACK</small><b id="trackTemp"></b></div><div><small>SURFACE</small><b id="surfaceState"></b></div><div><small>FORECAST <span class="wxOpen" aria-hidden="true" style="display:inline">›</span></small><b id="weatherSource"></b></div><div><small>GRIP</small><b id="mgrGrip"></b></div></div><div id="raceStatus"></div>');
  right.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.pane==='race'){mgr.drawer=null;applyPanel()}else panel(b.dataset.pane)});
  const drawer=makeDock('mgrDrawer','<div class="drawerHead"><div><small>'+circuit.short.toUpperCase()+' &nbsp; / &nbsp; PADDOCK</small><h2 id="drawerHeading"></h2></div><button id="closePane" aria-label="Close panel">×</button></div><div id="page-strategy"></div><div id="page-data"></div><div id="page-options"></div>');
@@ -185,9 +223,13 @@ function installManager(){
  $('page-options').append(settings,$('audio'),$('full'),$('credits'),$('reset'));
  const weather=document.createElement('section');weather.className='weatherControls';
  weather.innerHTML='<label>Weekend weather <select id="weatherMode"></select></label><p id="weatherDetails"></p><button id="weatherRefresh">Update circuit observations</button><button id="weatherRoll">Generate another weekend</button><small id="weatherFeedback" aria-live="polite"></small>';
+ const system=document.createElement('p');
+ system.className='deviceLabel';
+ system.textContent='Detected '+device+' / '+(portable?'Adaptive mobile graphics':'Adaptive desktop graphics');
+ $('page-options').append(system);
  $('page-options').prepend(weather);installForecast();
  $('weatherMode').onchange=e=>{s.weatherMode=e.target.value;applyGridWeather();$('weatherFeedback').textContent='';persist();render()};
- $('weatherRoll').onclick=()=>{s.weatherSeed=(Math.random()*2147483647)|0;applyGridWeather();persist();render()};
+ $('weatherRoll').onclick=()=>{$('forecastOffset').value=0;s.weatherSeed=(Math.random()*2147483647)|0;applyGridWeather();persist();render()};
  $('weatherRefresh').onclick=async()=>{let b=$('weatherRefresh');b.disabled=true;$('weatherFeedback').textContent='Checking circuit observations…';try{$('weatherFeedback').textContent=await refreshObservations(s.stage)?'Circuit observations updated.':'No observations published for this session yet.'}catch{$('weatherFeedback').textContent='Weather service unavailable. Saved weekend data in use.'}finally{b.disabled=false;render()}};
  const tech=document.createElement('section');tech.id='carSpecification';tech.innerHTML='<small>CAR SPECIFICATION</small><dl><dt>Power unit</dt><dd id="engineMaker"></dd><dt>Active rear wing</dt><dd id="wingMechanism"></dd></dl><p id="wingTrialNote"></p>';$('page-options').append(tech);
 $('full').textContent='Fullscreen';$('page-strategy').append($('sim'));
@@ -204,6 +246,7 @@ $('full').textContent='Fullscreen';$('page-strategy').append($('sim'));
  for(const [i,name] of compounds.entries())$('redChoice').add(new Option(name,i));red.hidden=true;
  $('redFit').onclick=()=>{chooseRedTyres(+$('redChoice').value);persist();updatePanel()};
  const mapCredit=makeDock('groundCredit','<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>');mapCredit.hidden=true;
+ if(isShanghai)mapCredit.textContent='';
  if(isMonaco)mapCredit.innerHTML='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
  const ready=makeDock('sessionBar','<div class="sessionInfo"><small>2026 SEASON &nbsp; / &nbsp; '+circuit.code+'</small><strong id="sessionName"></strong></div>');ready.append($('pickTop'));let setup=document.createElement('button');setup.textContent='Session setup';setup.onclick=()=>panel('strategy');ready.append(setup);
  const yellow=document.createElement('aside');yellow.id='yellowNotice';yellow.hidden=true;yellow.setAttribute('role','alert');yellow.setAttribute('aria-live','assertive');
@@ -226,7 +269,7 @@ function commandMenu(kind){
  for(let choice of options[kind]){let b=document.createElement('button');b.textContent=choice;b.className=s[key]===choice?'active':'';b.onclick=()=>{s[key]=choice;note(drivers[s.id].code+' · '+title.textContent+' / '+choice);pop.hidden=true;persist();render()};pop.append(b)}
 }
 function updateManager(field,c){
- $('groundCredit').hidden=!isMonaco&&(replay||!['Helicopter','Hotel aerial','Circuit map','Finish line'].includes(camMode));
+ $('groundCredit').hidden=isShanghai||!isMonaco&&(replay||!['Helicopter','Hotel aerial','Circuit map','Finish line'].includes(camMode));
  const r=s.cars[s.id].recovery,bar=$('redService');bar.hidden=s.flag!=='Red'&&!s.formation;
  if(!bar.hidden){const change=s.flag==='Red'&&!!r&&!r.fitted; $('redActions').hidden=!change;
   if(bar.dataset.key!==String(s.stage)+'/'+s.flag+'/'+s.clearAt&&s.flag==='Red'){$('redChoice').value=r?.compound??s.cars[s.id].t;bar.dataset.key=String(s.stage)+'/'+s.flag+'/'+s.clearAt}
@@ -234,7 +277,7 @@ function updateManager(field,c){
   $('redMessage').textContent=s.formation?s.safety?.notice||'FORMATION LAP':(r?.fitted?compounds[s.cars[s.id].t]+' fitted':r?.compound!=null?compounds[r.compound]+' requested':r?.parked?'Pit lane hold':'Return to pit lane')+(s.clearAt?' · Restart in '+Math.max(0,Math.ceil(s.clearAt-s.elapsed))+'s':'');
  }
  updateYellowNotice();const aero=wingSpec(c.i>>1,c.i);$('engineMaker').textContent=powerUnitByTeam[c.i>>1]+' · 1.6L V6 turbo';$('wingMechanism').textContent=aero.name;
- $('wingTrialNote').textContent=isMonaco?'Straight Mode is disabled at Monaco. Both wings stay in high downforce trim.':aero.trial?'Practice development package. Race trim uses a conventional lift flap.':drivers[c.i].team+' · '+drivers[c.i].name;
+ $('wingTrialNote').textContent=s.rainLock?'Rain restriction. Active aero is disabled across the field.':isMonaco?'Straight Mode is disabled at Monaco. Both wings stay in high downforce trim.':aero.trial?'Practice development package. Race trim uses a conventional lift flap.':drivers[c.i].team+' · '+drivers[c.i].name;
  const mine=s.cars[s.id],me=drivers[s.id],pos=field.findIndex(x=>x.i===s.id)+1;
  $('mgrDriver').style.setProperty('--driverTeam',me.color);$('ownPosition').textContent=pos||'—';$('ownName').textContent=me.name.split(' ').slice(1).join(' ').toUpperCase();$('ownState').textContent=mine.damageType||posState(mine);
  const leader=field[0],rLap=Math.min(circuit.laps,Math.max(1,Math.floor(leader.d/L)+1));

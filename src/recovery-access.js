@@ -2,6 +2,7 @@
 // meshes, not a survey of real marshal posts. Fluorescent orange denotes
 // a removal point as in the FIA event notes (Barcelona 2025, art. 21).
 function recoveryBarrierOffset(d,side){
+ if(isShanghai)return side*shanghaiEdge(d,side);
  if(isMonaco)return side*(trackHalfWidth(d)+.52);
  let depth=0;
  for(const [i,width,span] of [[0,16,110],[4,35,150],[5,44,140],[8,39,160],[11,15,95]]){
@@ -17,7 +18,10 @@ function recoveryGates(){
  const gates=[];
  // Do not cut the tunnel walls, pit merge, protruding grandstands or
  // either side of the hairpin island. Stations line up with fence panels.
- const stations=isMonaco?[
+ const stations=isShanghai?[
+  [1,[306,384,504,624,744,888,1008,1152,1284,1428,1548,1704,1848,1992,2136,2280,2412,2568,2712,2868,3012,3072,3288,3384,3528,3684,3828,3984,4128,4284,4440,4596,4668,5004,5064,5220,5340]],
+  [-1,[540,696,840,984,1116,1272,1416,1500,1680,1812,1956,2112,2256,2412,2580,2724,2880,3024,3168,3336,3480,3624,3768,3912,4068,4212,4356,4512,4656,4968]]
+ ]:isMonaco?[
   [-1,[282,404,461,625,733,812,971,1070,1155,1296,1436,1906,2010,2188,2245,2552,2672,2892,3056,3299]],
   [ 1,[67,138,313,419,566,685,792,932,1036,1131,1357,1457,1881,2016,2170,2260,2352,2499,2684,2780,2901,2993,3171,3297]]
  ]:[

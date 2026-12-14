@@ -44,7 +44,7 @@ function monacoLandscape({T,V,material,surface,scene}){
  // A non-uniform mesh keeps the high resolution close to the streets.
  const axis=(lo,hi,a,b)=>{
   const axis=[];
-  for(let k=lo;k<hi;k+=k<a||k>b?15:3)axis.push(k);
+  for(let k=lo;k<hi;k+=k<a||k>b?(portable?22:15):(portable?6:3))axis.push(k);
   axis.push(hi);return axis;
  };
  const X=axis(-850,1460,-80,920),Z=axis(-1100,920,-665,510),nx=X.length,nz=Z.length;
@@ -60,7 +60,7 @@ function monacoLandscape({T,V,material,surface,scene}){
   for(let j=Math.max(0,iz-12);j<=Math.min(nz-1,iz+12);j++)for(let i=Math.max(0,ix-12);i<=Math.min(nx-1,ix+12);i++){
    const sep=Math.sqrt((X[i]-p.x)**2+(Z[j]-p.z)**2)-p.w,n=j*nx+i;
    if(sep<weight[n]){weight[n]=sep;table[n]=p.y-.61}
-   else if(sep<3.8)table[n]=Math.min(table[n],p.y-.61);
+   else if(sep<(portable?6:3.8))table[n]=Math.min(table[n],p.y-.61);
   }
  }
  const vertices=[],colors=[],triangles=[],c=new T.Color();
@@ -72,7 +72,7 @@ function monacoLandscape({T,V,material,surface,scene}){
    if(x>100&&x<568&&z>-118&&z<403)height=Math.min(height,2.05);
    if(x>686&&x<820&&z>-485&&z< -263)height=Math.max(height,15);
   }else height=-2.8;
-  if(sep<30)height=mix(table[n],height,tunnelSmooth(4,30,sep));
+  if(sep<30)height=mix(table[n],height,tunnelSmooth(portable?7:4,30,sep));
   if(!dry&&sep>2.5)height=Math.min(height,1.5-(sep-2.5)*1.06);
   if(x===X[0]||x===X[nx-1]||z===Z[0]||z===Z[nz-1])height=monacoTerrain(x,z)-1;
   table[n]=height;vertices.push(x,height,z);

@@ -17,7 +17,7 @@ function mapBounds(){
  for(let d=pitStart;d<L+pitEnd;d+=4)path.push(pitRoad(d));
  let best;
  for(let degrees=-75;degrees<=75;degrees+=3){
-  const angle=degrees*Math.PI/180,a=Math.cos(angle),b=Math.sin(angle);
+  const angle=(isShanghai?77.7:degrees)*Math.PI/180,a=Math.cos(angle),b=Math.sin(angle);
   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
   for(const p of path){
    const x=p.x*a-p.z*b,y=p.x*b+p.z*a;
@@ -26,6 +26,7 @@ function mapBounds(){
   const width=right-left,height=bottom-top;
   const score=Math.max(width/2,height)*(1+Math.abs(degrees)*.0006);
   if(!best||best.score>score)best={a,b,width,height,cx:(left+right)/2,cy:(top+bottom)/2,score};
+  if(isShanghai)break;
  }
  return best;
 }
@@ -75,12 +76,12 @@ function gap(c,leader){if(c===leader)return 'Leader';if(c.finish&&leader.finish)
 let simBank=0,frameBlend=1,prevPose=[],lastSessionCars=null;
 function displayPose(c){
  const current=pose(c),old=prevPose[c.i];
- if(!old||frameBlend>=1||s.status!=='running'||replay||fast||Math.hypot(current.x-old.x,current.z-old.z)>18)return current;
+ if(c.service>0||!old||frameBlend>=1||s.status!=='running'||replay||fast||Math.hypot(current.x-old.x,current.z-old.z)>18)return current;
  const f=frameBlend,dyaw=Math.atan2(Math.sin(current.yaw-old.yaw),Math.cos(current.yaw-old.yaw));
  return {x:mix(old.x,current.x,f),y:mix(old.y,current.y,f),z:mix(old.z,current.z,f),yaw:old.yaw+f*dyaw,pitch:current.pitch}
 }
 function simulateDisplay(dt){
- const speed=parseFloat($('speed').value),step=speed>8?1/30:1/60;
+ const speed=parseFloat($('speed').value),step=speed>8?1/30:portable?1/40:1/60;
  if(lastSessionCars!==s.cars){simBank=0;prevPose=[];lastSessionCars=s.cars}
  simBank+=dt*speed;let n=Math.floor(simBank/step);
  for(let i=0;i<n&&s.status==='running';i++){
@@ -131,7 +132,7 @@ function updatePanel(){
  $('flag').textContent=s.flag==='Green'?(s.checkered||s.status==='finished'?'▦ CHEQUERED FLAG':'● GREEN TRACK'):(s.flag==='Safety car'?s.safety?.notice||'SAFETY CAR':s.flag.toUpperCase())+(s.flag==='Yellow'?' · S'+(s.sector+1):'');$('flag').style.color=({Green:'#88e6bb',Red:'#ff725f',Yellow:'#ffcf4e','Safety car':'#ffc25d'})[s.flag];
  if($('caption').dataset.focus!==String(focus)){$('caption').dataset.focus=focus;$('caption').style.setProperty('--team',d.color);$('caption').innerHTML='<small id="sessionCaption"></small><div class="captionDriver"><img src="'+imageOf(focus)+'" alt=""><div><b>'+d.name+'</b><small id="carCaption"></small></div></div><div class="gridLights" id="lights"></div>'}
  $('sessionCaption').textContent=sessions[s.stage]+'  /  '+(isRace()?'Lap '+Math.min(circuit.laps,Math.max(1,Math.floor(c.d/L)+1))+' of '+circuit.laps:clock(Math.max(0,duration()-s.sessionTime))+' remaining');$('carCaption').textContent=d.team+'  ·  '+posState(c)+(c.damageType?'  ·  '+c.damageType:'');updateSplitCard(c,field.findIndex(o=>o.i===c.i)+1);
- $('hud').innerHTML='<span><strong>'+Math.round(c.v)+'</strong> <em>KM/H</em></span><span><small>GEAR</small> '+(c.v<2?'N':gear)+'</span><span class="'+(c.zone?'aero':'')+'"><small>AERO</small> '+(c.zone?'STRAIGHT A'+c.zone:'CORNER')+'</span>';
+ $('hud').innerHTML='<span><strong>'+Math.round(c.v)+'</strong> <em>KM/H</em></span><span><small>GEAR</small> '+(c.v<2?'N':gear)+'</span><span class="'+(c.zone?'aero':'')+'"><small>AERO</small> '+(s.rainLock?'RAIN OFF':c.zone?'STRAIGHT A'+c.zone:'CORNER')+'</span>';
  if(camMode==='Safety car'&&safetyCarOnCourse()){$('hud').innerHTML='<span><strong>'+Math.round(s.safety.speed)+'</strong> <em>KM/H</em></span><span>SAFETY CAR</span>'}
  else if(c.tow>.035&&c.road==='track'&&!c.finish&&!c.out&&!c.recovery&&s.flag!=='Safety car'&&!s.formation){const badge=document.createElement('em');badge.className='towBadge';badge.textContent='SLIPSTREAM '+Math.round(c.tow*100)+'%';badge.title='Strength of the tow from the car ahead';$('hud').firstElementChild.append(badge)}
 
@@ -202,7 +203,7 @@ function tacticalMap(){
  mapProjection=project;
  function line(from,to,fn,color,width){ctx.beginPath();for(let n=0;n<=480;n++){let q=project(fn(mix(from,to,n/480)));n?ctx.lineTo(...q):ctx.moveTo(...q)}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
  line(0,L,road,'#0e1821',12);for(let j=0;j<3;j++)line(j?splits[j-1]:0,splits[j],road,['#f16a68','#4ab8d4','#efbd5d'][j],5);
- for(let [a,b] of zones){let fn=d=>road(d,22);line(a,b<a?b+L:b,fn,'#79cbac',1.5)}
+ if(!s.rainLock)for(let [a,b] of zones){let fn=d=>road(d,22);line(a,b<a?b+L:b,fn,'#79cbac',1.5)}
  line(pitStart,L+pitEnd,pitRoad,'#b2bdc3',2);
  ctx.font='bold 11px Consolas';ctx.textAlign='center';ctx.fillStyle='#cee0e2';
  for(const [text,x,y] of tacticalCorners(project,left,top,w-right,h-bottom))ctx.fillText(text,x,y+4);

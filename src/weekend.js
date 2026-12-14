@@ -120,7 +120,7 @@ function installWeekend(){
   </div>
   <div class="meetBody">
    <div class="meetLocation"><i></i> ${circuit.venue}</div>
-   <h1>${circuit.name}<br>Grand Prix</h1>
+   <h1>${circuit.title||circuit.name}<br>Grand Prix</h1>
    <div class="meetStats"><span>${(circuit.length/1000).toFixed(3)} <small>km</small></span><span>${circuit.turns} <small>turns</small></span><span>${circuit.laps} <small>laps</small></span></div>
    <button id="explore" type="button">${circuitOutline()}<span>Explore circuit</span>${interfaceIcon('next')}</button>
    <button id="meetSeat">
@@ -134,7 +134,7 @@ function installWeekend(){
    </div>
   </div>
   <div class="meetFoot">
-   <div class="meetFootTitle"><strong>Race weekend</strong><span></span><button id="meetWeather" title="Open weather forecast"></button></div>
+   <div class="meetFootTitle"><strong>Race weekend</strong><span></span><button id="meetWeather" title="Choose weather or view forecast"></button></div>
    <ol>${['Practice 1','Practice 2','Practice 3','Q1','Q2','Q3','Race'].map((name,i)=>`
     <li><strong>${name}</strong><small>${weekendSessionTime(i)}</small></li>`).join('')}</ol>
   </div>`);
@@ -182,7 +182,7 @@ function updateWeekend(){
  const run=s.cars[s.id].excluded?'Watch ':'Start ';
  $('meetStart').firstElementChild.textContent=run+['Practice 1','Practice 2','Practice 3','Q1','Q2','Q3','Race'][s.stage];
  const w=raceWeather();
- $('meetWeather').innerHTML=interfaceIcon('weather')+Math.round(w.air)+'°C <span>·</span> '+w.surface+' track '+interfaceIcon('next');
+ $('meetWeather').innerHTML=interfaceIcon('weather')+(s.weatherMode==='clear'?'Clear skies':s.weatherMode==='storm'?'Heavy rain':s.weatherMode==='random'?weatherOutlook().now+' / '+weatherOutlook().short:Math.round(w.air)+'°C <span>·</span> '+w.surface+' track')+interfaceIcon('next');
  screen.querySelectorAll('li').forEach((li,i)=>{
   li.className=i===s.stage?'current':i<s.stage?'completed':'';
   if(i===s.stage)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');

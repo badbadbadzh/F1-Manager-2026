@@ -32,7 +32,20 @@ function makeHumanLibrary(T){
  for(const [base,to] of [['kneel','reach'],['carry','reach']]){
   const g=model(peopleArt.poses[base],peopleArt.regions,peopleArt.crewIndex);
   const target=model(peopleArt.poses[to],peopleArt.regions,peopleArt.crewIndex);
-  g.setAttribute('bindPoint',new T.BufferAttribute(unpack(peopleArt.bind),3));g.morphAttributes.position=[target.attributes.position];g.morphAttributes.normal=[target.attributes.normal];forms[base]=g
+  g.setAttribute('bindPoint',new T.BufferAttribute(unpack(peopleArt.bind),3));g.morphAttributes.position=[target.attributes.position];g.morphAttributes.normal=[target.attributes.normal];// Two stride extrema share the worker's bind vertices and clothing.
+  for(const sign of [-1,1]){
+   const walk=model(peopleArt.poses.carry,peopleArt.regions,peopleArt.crewIndex);
+   const p=walk.attributes.position,bind=g.attributes.bindPoint;
+   for(let i=0;i<p.count;i++){
+    const leg=Math.sign(bind.getX(i))*sign;
+    const weight=Math.max(0,1-bind.getY(i)/.86);
+    p.setZ(i,p.getZ(i)+leg*.33*weight);
+    p.setY(i,p.getY(i)+weight*(leg<0?.12:.005));
+   }
+   walk.computeVertexNormals();
+   g.morphAttributes.position.push(p);g.morphAttributes.normal.push(walk.attributes.normal)
+  }
+  forms[base]=g
  }
  return {crowd,forms,fabric,technician:model(peopleArt.poses.stand,peopleArt.regions,peopleArt.index)}
 }

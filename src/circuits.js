@@ -23,6 +23,17 @@ const circuits = [
   dates:['Fri 4 Dec','Sat 5 Dec','Sun 6 Dec'],
   sessions:[11429,11430,11431,11432,11432,11432,11436],
   epoch:Date.UTC(2026,11,3,20)
+ },
+ {
+  id:'shanghai',name:'Shanghai',title:'Chinese',venue:'Shanghai International Circuit',short:'Shanghai',country:'China',code:'CHN',
+  route:shanghaiRoute,saveKey:'shanghai-pitwall-v1',
+  tour:['Shanghai aerial','Main grandstand','Sky bridges','Pit straight','Lotus canopies','Team villas','Turn 1','Esses','Banking','Hairpin'],
+  weather:()=>shanghaiWeather,buildVenue:api=>buildShanghaiVenue(api),
+  length:5451,laps:56,turns:16,timezone:'CST',sunset:18,
+  minutes:[690,930,2100,2340,2366,2386,3780],
+  dates:['Fri 13 Mar','Sat 14 Mar','Sun 15 Mar'],
+  sessions:[11235,11236,11240,11241,11241,11241,11245],
+  epoch:Date.UTC(2026,2,12,16)
  }
 ];
 function selectCircuit(){
@@ -35,9 +46,10 @@ function selectCircuit(){
  return choice;
 }
 const circuit=selectCircuit();
-const isMonaco=circuit.id==='monaco';
+const isMonaco=circuit.id==='monaco',isShanghai=circuit.id==='shanghai';
 function shelteredSection(roadType,station){
  if(roadType==='garage')return true;
+ if(isShanghai)return false;
  if(!isMonaco)return roadType==='pit'&&station>389&&station<455;
  return roadType==='track'&&station>monacoRoute.tunnel[0]&&station<monacoRoute.tunnel[1];
 }
